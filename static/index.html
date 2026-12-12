@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>预焙阳极全流程机理模拟与批次统计平台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">ANODE SIM 2.0</div>
+      <div>
+        <h1>预焙阳极全流程机理模拟与成本核算平台</h1>
+        <p class="subtitle">Phase 2 · 8大第一性原理工序闭环 · 40级CPM三维配料 · 批次来料波动 &amp; YS/T 285 钻芯抽检统计</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="mode-switch" id="workbenchModeSwitch">
+        <button class="mode-btn active" data-mode="single">单工况全链路机理诊断</button>
+        <button class="mode-btn" data-mode="batch">批次波动 &amp; YS/T 285 抽检统计</button>
+      </div>
+
+      <div class="preset-group">
+        <label for="presetSelect">工业预设</label>
+        <select id="presetSelect"></select>
+      </div>
+
+      <button id="btnBaseline" class="btn btn-outline" title="锁定当前单工况作为 What-if 对比基线">设为基线 (What-if)</button>
+      <button id="btnOptPitch" class="btn btn-secondary" title="基于40级CPM与8工段全链路寻优最佳沥青配比">最佳沥青寻优</button>
+      <button id="btnExportJson" class="btn btn-ghost">导出 JSON</button>
+      <button id="btnExportCsv" class="btn btn-ghost">导出 CSV</button>
+    </div>
+  </header>
+
+  <div id="statusBanner" class="status-banner hidden"></div>
+
+  <main class="container">
+    <!-- KPI Summary Strip -->
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi-card">
+        <div class="kpi-label">吨阳极完全成本</div>
+        <div class="kpi-value" id="kpiCost">--</div>
+        <div class="kpi-sub" id="kpiCostSub">现金成本 --</div>
+        <div class="kpi-delta" id="kpiCostDelta"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">焙烧 / 生坯体积密度 (BABD / GABD)</div>
+        <div class="kpi-value" id="kpiBabd">--</div>
+        <div class="kpi-sub" id="kpiBabdSub">预冷干基 GABD --</div>
+        <div class="kpi-delta" id="kpiBabdDelta"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">比电阻 &amp; 抗压强度</div>
+        <div class="kpi-value" id="kpiRes">--</div>
+        <div class="kpi-sub" id="kpiResSub">YS/T 285 ≤ 60 μΩ·m</div>
+        <div class="kpi-delta" id="kpiResDelta"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">CO₂ / 空气反应性残余率</div>
+        <div class="kpi-value" id="kpiReact">--</div>
+        <div class="kpi-sub" id="kpiReactSub">CO₂掉渣率 --</div>
+        <div class="kpi-delta" id="kpiReactDelta"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">裂纹损伤与全厂风险灯</div>
+        <div class="kpi-value" id="kpiCrack">--</div>
+        <div class="kpi-sub" id="kpiCrackSub">层裂比 / 风险项 --</div>
+        <div class="kpi-delta" id="kpiCrackDelta"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">估算吨铝净耗 &amp; 综合成本</div>
+        <div class="kpi-value" id="kpiNetC">--</div>
+        <div class="kpi-sub" id="kpiNetCSub">电解综合阳极成本 --</div>
+        <div class="kpi-delta" id="kpiNetCDelta"></div>
+      </div>
+    </section>
+
+    <!-- 8-Stage Interactive Mechanistic PFD -->
+    <section class="panel pfd-panel">
+      <div class="panel-header">
+        <div>
+          <h2>全厂 8 工序机理联动流程图 (PFD)</h2>
+          <span class="hint">以 1.000 t 合格熟阳极为基准闭合质量流 · 点击任意工序卡片直达对应机理参数面板 · 实时耗时 <span id="simElapsedMs">--</span> ms</span>
+        </div>
+        <div class="overall-badge" id="overallGradeBadge">--</div>
+      </div>
+      <div id="pfdContainer" class="pfd-container"></div>
+    </section>
+
+    <!-- MODE A: Single-Case 8-Stage Mechanistic Workbench -->
+    <section class="workspace" id="singleWorkspace">
+      <!-- Left: 5 Parameter Tabs -->
+      <div class="panel params-panel">
+        <div class="tabs-nav" id="paramTabsNav">
+          <button class="tab-btn active" data-tab="stage01">01 原料与煅烧</button>
+          <button class="tab-btn" data-tab="stage02_04">02–04 磨粉·收尘·配料</button>
+          <button class="tab-btn" data-tab="stage05_07">05–07 混捏·成型·冷却</button>
+          <button class="tab-btn" data-tab="stage08">08 环式焙烧</button>
+          <button class="tab-btn" data-tab="economics">价格与费用</button>
+        </div>
+
+        <div class="tabs-body">
+          <!-- Tab 1: Stage 01 Calcination or Purchased CPC -->
+          <div class="tab-pane active" id="tab-stage01">
+            <div class="form-section" id="sec-stage01">
+              <div class="section-title-row">
+                <h3>碳素原料来源切换</h3>
+                <select id="in_coke_source_mode" data-path="coke_source_mode" class="compact-select" style="width:auto;">
+                  <option value="green_coke_calcination">生焦进厂 → 罐式炉煅烧</option>
+                  <option value="purchased_cpc">外购煅后焦直投 (跳过01)</option>
+                </select>
+              </div>
+              <p class="hint" id="cokeModeHint">生石油焦经罐式煅烧炉 2D 移动床多相热解后直接输出真密度、微晶 Lc、气孔率与电化学活性。</p>
+            </div>
+
+            <div id="greenCokePane">
+              <div class="form-section">
+                <h3>生石油焦理化与微量元素指标 (含 Ca / Fe)</h3>
+                <div class="grid-3">
+                  <label>水分(%)<input type="number" step="0.2" data-path="green_coke.moisture_wt_pct" /></label>
+                  <label>挥发分 VM(%)<input type="number" step="0.2" data-path="green_coke.VM_db_wt_pct" /></label>
+                  <label>灰分 Ash(%)<input type="number" step="0.05" data-path="green_coke.Ash_db_wt_pct" /></label>
+                  <label>硫分 S(%)<input type="number" step="0.1" data-path="green_coke.S_db_wt_pct" /></label>
+                  <label>V (ppm)<input type="number" step="10" data-path="green_coke.V_ppm" /></label>
+                  <label>Ni (ppm)<input type="number" step="10" data-path="green_coke.Ni_ppm" /></label>
+                  <label>Na (ppm)<input type="number" step="10" data-path="green_coke.Na_ppm" /></label>
+                  <label>Ca (ppm)<input type="number" step="10" data-path="green_coke.Ca_ppm" /></label>
+                  <label>Fe (ppm)<input type="number" step="10" data-path="green_coke.Fe_ppm" /></label>
+                  <label>Si (ppm)<input type="number" step="10" data-path="green_coke.Si_ppm" /></label>
+                  <label>平均粒径(mm)<input type="number" step="0.5" data-path="green_coke.d_p_mean_mm" /></label>
+                  <label>&lt;1mm粉焦率(%)<input type="number" step="1" data-path="green_coke.fines_lt_1mm_pct" /></label>
+                  <label>HGI 易磨指数<input type="number" step="2" data-path="green_coke.HGI" /></label>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <h3>罐式煅烧炉热工与冷却水套参数</h3>
+                <div class="grid-3">
+                  <label>2层火道温度(°C)<input type="number" step="5" data-path="calciner_op.T_flue_2_C" /></label>
+                  <label>8层火道温度(°C)<input type="number" step="5" data-path="calciner_op.T_flue_8_C" /></label>
+                  <label>单罐排料量(kg/h)<input type="number" step="1" data-path="calciner_op.M_dis_kg_h" /></label>
+                  <label>炉顶负压(Pa)<input type="number" step="5" data-path="calciner_op.P_neg_top_Pa" /></label>
+                  <label>炉底负压(Pa)<input type="number" step="5" data-path="calciner_op.P_neg_bot_Pa" /></label>
+                  <label>气流流型
+                    <select data-path="calciner_geom.flow_mode">
+                      <option value="co_current">顺流式 (Co-current)</option>
+                      <option value="counter_current">逆流式 (Counter-current)</option>
+                    </select>
+                  </label>
+                  <label>水套进水温(°C)<input type="number" step="1" data-path="calciner_op.T_cw_in_C" /></label>
+                  <label>水套出水温(°C)<input type="number" step="1" data-path="calciner_op.T_cw_out_C" /></label>
+                  <label>总冷却水量(m³/h)<input type="number" step="5" data-path="calciner_op.Q_cw_m3_h_total" /></label>
+                  <label>手设结垢热阻<input type="number" step="0.002" data-path="calciner_geom.R_fouling" /></label>
+                  <label>壁面滑移因子<input type="number" step="0.05" data-path="calciner_geom.wall_slip_factor" /></label>
+                  <label class="inline-check"><input type="checkbox" data-path="calciner_op.auto_calibrate_fouling" />水套反演结垢</label>
+                </div>
+              </div>
+            </div>
+
+            <div id="purchasedCpcPane" class="hidden">
+              <div class="form-section">
+                <h3>外购煅后焦入厂检斤与理化指标</h3>
+                <div class="grid-3">
+                  <label>真密度 RD(g/cm³)<input type="number" step="0.002" data-path="purchased_cpc.rho_true_mean_g_cm3" /></label>
+                  <label>颗粒气孔率(%)<input type="number" step="0.5" data-path="purchased_cpc.porosity_particle_pct" /></label>
+                  <label>微晶 Lc(nm)<input type="number" step="0.05" data-path="purchased_cpc.Lc_mean_nm" /></label>
+                  <label>欠烧焦比例(%)<input type="number" step="1" data-path="purchased_cpc.under_calcined_pct" /></label>
+                  <label>爆米花过烧(%)<input type="number" step="1" data-path="purchased_cpc.over_puffed_pct" /></label>
+                  <label>粉末比电阻(μΩ·m)<input type="number" step="5" data-path="purchased_cpc.resistivity_powder_uOhm_m" /></label>
+                  <label>硫分 S(%)<input type="number" step="0.1" data-path="purchased_cpc.S_out_wt_pct" /></label>
+                  <label>灰分 Ash(%)<input type="number" step="0.05" data-path="purchased_cpc.Ash_out_wt_pct" /></label>
+                  <label>V (ppm)<input type="number" step="10" data-path="purchased_cpc.V_out_ppm" /></label>
+                  <label>Ni (ppm)<input type="number" step="10" data-path="purchased_cpc.Ni_out_ppm" /></label>
+                  <label>Na (ppm)<input type="number" step="10" data-path="purchased_cpc.Na_out_ppm" /></label>
+                  <label>Ca (ppm)<input type="number" step="10" data-path="purchased_cpc.Ca_out_ppm" /></label>
+                  <label>Fe (ppm)<input type="number" step="10" data-path="purchased_cpc.Fe_out_ppm" /></label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Stage 02 Grinding, Stage 03 Baghouse, Stage 04 Proportioning -->
+          <div class="tab-pane" id="tab-stage02_04">
+            <div class="form-section" id="sec-stage02">
+              <div class="section-title-row">
+                <h3>02 闭路磨粉分级</h3>
+                <select data-path="grinding_op.mill_type" class="compact-select" style="width:auto;">
+                  <option value="ball_mill">球磨机 + 选粉机</option>
+                  <option value="vertical_roller_mill">立磨 VRM + 动态分级</option>
+                </select>
+              </div>
+              <div class="grid-3">
+                <label>喂料量(t/h)<input type="number" step="0.2" data-path="grinding_op.M_feed_t_h" /></label>
+                <label>目标-75μm(%)<input type="number" step="1" data-path="grinding_op.target_minus_75um_pct" /></label>
+                <label>风量(m³/h)<input type="number" step="500" data-path="grinding_op.Q_air_m3_h" /></label>
+                <label>选粉机转速(rpm)<input type="number" step="10" data-path="grinding_op.N_sep_rpm" /></label>
+                <label>球龄磨损(h)<input type="number" step="100" data-path="ball_mill.ball_wear_age_h" /></label>
+                <label>立磨碾磨压(MPa)<input type="number" step="0.5" data-path="vrm.P_hyd_MPa" /></label>
+                <label class="inline-check"><input type="checkbox" data-path="grinding_op.auto_tune_separator_rpm" />自动定细度反算转速</label>
+              </div>
+            </div>
+
+            <div class="form-section" id="sec-stage03">
+              <div class="section-title-row">
+                <h3>03 多支路收尘粉与给料方式</h3>
+                <select data-path="baghouse_dosing.dosing_mode" class="compact-select" style="width:auto;">
+                  <option value="loss_in_weight_feeder">失重秤稳流喂料</option>
+                  <option value="rotary_valve_silo">刚性叶轮收尘仓 (易冲仓)</option>
+                  <option value="direct_pulse_dump">布袋脉冲直接落入混捏</option>
+                </select>
+              </div>
+              <div class="grid-3">
+                <label>工段状态工况
+                  <select data-path="baghouse_state_mode">
+                    <option value="nominal">稳态标称</option>
+                    <option value="flushing_spike">冲仓波峰 (Spikes)</option>
+                    <option value="arching_trough">结拱波谷 (Trough)</option>
+                  </select>
+                </label>
+                <label>磨机收尘(kg/h)<input type="number" step="10" data-path="baghouse_streams.M_stream_mill_kg_h" /></label>
+                <label>筛分扬尘(kg/h)<input type="number" step="10" data-path="baghouse_streams.M_stream_screen_kg_h" /></label>
+                <label>预分离跑粗率<input type="number" step="0.02" data-path="baghouse_streams.pre_separator_leak_frac" /></label>
+                <label>残极尘量(kg/h)<input type="number" step="5" data-path="baghouse_streams.M_stream_butt_kg_h" /></label>
+                <label>残极尘Na(ppm)<input type="number" step="100" data-path="baghouse_streams.Na_butt_dust_ppm" /></label>
+                <label class="inline-check"><input type="checkbox" data-path="baghouse_streams.butt_stream_enabled" />残极尘混入配料仓</label>
+              </div>
+            </div>
+
+            <div class="form-section" id="sec-stage04">
+              <div class="section-title-row">
+                <h3>04 七路配料与 40 级 CPM 堆积</h3>
+                <button id="btnNormalizeRecipe" class="btn btn-xs btn-outline">一键归一化至 100%</button>
+              </div>
+              <div id="recipeSumNote" class="note-bar">当前七路骨料合计: 100.0%</div>
+              <div class="grid-3">
+                <label>粗焦 5-8mm(%)<input type="number" step="0.5" data-path="recipe_weights.wt_coarse_coke_pct" /></label>
+                <label>中1 2-5mm(%)<input type="number" step="0.5" data-path="recipe_weights.wt_medium_coke_pct" /></label>
+                <label>中2 0.075-2(%)<input type="number" step="0.5" data-path="recipe_weights.wt_fine_coke_pct" /></label>
+                <label>球磨粉(%)<input type="number" step="0.5" data-path="recipe_weights.wt_mill_fines_pct" /></label>
+                <label>收尘粉(%)<input type="number" step="0.5" data-path="recipe_weights.wt_baghouse_dust_pct" /></label>
+                <label>生碎返回(%)<input type="number" step="0.5" data-path="recipe_weights.wt_green_scrap_pct" /></label>
+                <label>残极配比(%)<input type="number" step="0.5" data-path="recipe_weights.wt_baked_scrap_pct" /></label>
+                <label>残极含Na(ppm)<input type="number" step="50" data-path="scrap_props.Na_butt_ppm" /></label>
+                <label>压实指数 K_cpm<input type="number" step="0.2" data-path="paste_target.K_cpm" /></label>
+              </div>
+              <div class="slider-row" style="margin-top:8px;">
+                <label>实际新沥青配比(占糊料%): <strong id="lbl_pitch_ratio">14.95%</strong></label>
+                <input type="range" min="11.5" max="18.0" step="0.05" data-path="pitch.actual_new_pitch_paste_wt_pct" />
+              </div>
+              <div id="pitchAdviceBox" class="advice-box">40级CPM三维闭合理论最佳沥青需用量: <strong>--%</strong></div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Stage 05 Kneading, Stage 06 Vibro Forming, Stage 07 Green Cooling -->
+          <div class="tab-pane" id="tab-stage05_07">
+            <div class="form-section" id="sec-stage05">
+              <div class="section-title-row">
+                <h3>05 沥青特性、预热与混捏冷却</h3>
+                <select data-path="kneader_cooler.kneader_type" class="compact-select" style="width:auto;">
+                  <option value="twin_shaft_continuous">双轴连续混捏机</option>
+                  <option value="intensive_mixer">强力逆流混捏机</option>
+                </select>
+              </div>
+              <div class="grid-3">
+                <label>沥青软化点(°C)<input type="number" step="1" data-path="pitch.softening_point_C" /></label>
+                <label>原生 QI(%)<input type="number" step="0.5" data-path="pitch.QI_wt_pct" /></label>
+                <label>结焦值(%)<input type="number" step="0.5" data-path="pitch.coking_value_wt_pct" /></label>
+                <label>干料预热(°C)<input type="number" step="2" data-path="preheater.T_preheat_meas_C" /></label>
+                <label>预热停留(min)<input type="number" step="1" data-path="preheater.tau_preheat_min" /></label>
+                <label>混捏停留(min)<input type="number" step="1" data-path="kneader_cooler.tau_knead_min" /></label>
+                <label>混捏转子(rpm)<input type="number" step="2" data-path="kneader_cooler.N_shaft_rpm" /></label>
+                <label>糊料冷却方式
+                  <select data-path="kneader_cooler.cooling_mode">
+                    <option value="water_spray_cooler">喷水闪蒸冷却器</option>
+                    <option value="natural_conveyor">自然输送带降温</option>
+                  </select>
+                </label>
+                <label>冷却喷水量(L/t)<input type="number" step="0.5" data-path="kneader_cooler.water_spray_L_per_t_paste" /></label>
+              </div>
+            </div>
+
+            <div class="form-section" id="sec-stage06">
+              <div class="section-title-row">
+                <h3>06 振动成型与模腔抽真空</h3>
+                <label class="inline-check" style="padding-top:0;"><input type="checkbox" data-path="vibro_op.vacuum_enabled" />开启抽真空成型</label>
+              </div>
+              <div class="grid-3">
+                <label>真空绝对压(kPa)<input type="number" step="1" data-path="vibro_op.target_vacuum_abs_kPa" /></label>
+                <label>密封圈漏风率<input type="number" step="0.02" data-path="vibro_op.vacuum_seal_leak_fraction" /></label>
+                <label>激振频率(Hz)<input type="number" step="1" data-path="vibro_op.f_vib_Hz" /></label>
+                <label>公称振幅(mm)<input type="number" step="0.2" data-path="vibro_op.amplitude_nominal_mm" /></label>
+                <label>重锤静压(kPa)<input type="number" step="5" data-path="vibro_op.P_hammer_static_kPa" /></label>
+                <label>主振时间(s)<input type="number" step="2" data-path="vibro_op.t_main_vib_s" /></label>
+                <label>块宽/高(mm)<input type="number" step="10" data-path="mold_geom.target_height_mm" /></label>
+                <label>炭碗深(mm)<input type="number" step="5" data-path="mold_geom.stub_depth_mm" /></label>
+                <label>模壁温度(°C)<input type="number" step="5" data-path="mold_geom.T_mold_wall_C" /></label>
+              </div>
+            </div>
+
+            <div class="form-section" id="sec-stage07">
+              <div class="section-title-row">
+                <h3>07 生阳极冷却与库区自干</h3>
+                <select id="in_green_cooling_mode" data-path="green_cooling.cooling_mode" class="compact-select" style="width:auto;">
+                  <option value="water_immersion">水槽浸泡水冷 (Water Trough)</option>
+                  <option value="air_cooling">空气冷却 (Air Cooling)</option>
+                </select>
+              </div>
+              <div id="waterCoolingFields" class="grid-3">
+                <label>冷却水温(°C)<input type="number" step="2" data-path="green_cooling.T_water_C" /></label>
+                <label>浸水时间(min)<input type="number" step="5" data-path="green_cooling.t_immersion_min" /></label>
+                <label>水硬度Na+Ca(ppm)<input type="number" step="20" data-path="green_cooling.water_Na_Ca_hardness_ppm" /></label>
+              </div>
+              <div id="airCoolingFields" class="grid-3 hidden">
+                <label>空冷模式
+                  <select data-path="green_cooling.air_cooling_type">
+                    <option value="forced_fan_tunnel">强风风冷通道</option>
+                    <option value="natural_yard">堆场自然对流</option>
+                  </select>
+                </label>
+                <label>环境风温(°C)<input type="number" step="2" data-path="green_cooling.T_ambient_air_C" /></label>
+                <label>空冷风速(m/s)<input type="number" step="0.5" data-path="green_cooling.v_air_m_s" /></label>
+                <label>空冷时间(h)<input type="number" step="1" data-path="green_cooling.t_air_cool_h" /></label>
+              </div>
+              <div class="grid-3" style="margin-top:8px;">
+                <label>库区堆存(h)<input type="number" step="4" data-path="green_cooling.t_storage_yard_h" /></label>
+                <label>库区湿度 RH(%)<input type="number" step="5" data-path="green_cooling.RH_storage_pct" /></label>
+                <label>堆垛层数(1–5)<input type="number" step="1" min="1" max="5" data-path="green_cooling.stack_layers" /></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Stage 08 Ring Baking Furnace -->
+          <div class="tab-pane" id="tab-stage08">
+            <div class="form-section" id="sec-stage08">
+              <h3>08 敞开式环式焙烧炉 (3P-3F-4C)</h3>
+              <div class="grid-3">
+                <label>火道目标温度(°C)<input type="number" step="5" data-path="baking_op.T_flue_target_C" /></label>
+                <label>250–550升温(°C/h)<input type="number" step="0.5" data-path="baking_op.ramp_250_550_C_h" /></label>
+                <label>移炉周期(h)<input type="number" step="1" data-path="baking_op.fire_cycle_h" /></label>
+                <label>高温保温(h)<input type="number" step="2" data-path="baking_op.soaking_flue_h" /></label>
+                <label>火道负压(Pa)<input type="number" step="5" data-path="baking_op.flue_draft_Pa" /></label>
+                <label>火道漏风率(%)<input type="number" step="1" data-path="baking_op.air_leakage_pct" /></label>
+                <label>火道墙弯曲(mm)<input type="number" step="2" data-path="baking_op.wall_age_bowing_mm" /></label>
+                <label>填充料厚(mm)<input type="number" step="5" data-path="baking_op.packing_thickness_mm" /></label>
+                <label>填充料粉化(%)<input type="number" step="2" data-path="baking_op.packing_fines_degradation_pct" /></label>
+                <label>顶部覆盖料(mm)<input type="number" step="10" data-path="baking_op.top_cover_thickness_mm" /></label>
+                <label>阳极料箱层位
+                  <select data-path="baking_op.pit_layer_position">
+                    <option value="middle">中层 (Middle)</option>
+                    <option value="top">顶层 (Top · 易冷风/薄覆盖)</option>
+                    <option value="bottom">底层 (Bottom)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 5: Economics -->
+          <div class="tab-pane" id="tab-economics">
+            <div class="form-section">
+              <h3>原辅料与能源价格基准</h3>
+              <div class="grid-3">
+                <label>年产能(kt/年)<input type="number" step="10" data-econ="annual_capacity_kt" /></label>
+                <label>生石油焦(元/t)<input type="number" step="50" data-econ="green_coke_price_rmb_t" /></label>
+                <label>外购煅后焦(元/t)<input type="number" step="50" data-econ="purchased_cpc_price_rmb_t" /></label>
+                <label>残极单价(元/t)<input type="number" step="50" data-econ="butts_price_rmb_t" /></label>
+                <label>改质沥青(元/t)<input type="number" step="50" data-econ="pitch_price_rmb_t" /></label>
+                <label>填充料价(元/t)<input type="number" step="50" data-econ="packing_coke_price_rmb_t" /></label>
+                <label>天然气(元/Nm³)<input type="number" step="0.1" data-econ="natural_gas_price_rmb_nm3" /></label>
+                <label>工业电价(元/kWh)<input type="number" step="0.02" data-econ="electricity_price_rmb_kwh" /></label>
+                <label>余热蒸汽抵扣(元/t)<input type="number" step="10" data-econ="steam_credit_rmb_t_steam" /></label>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <h3>制造、环保脱硫与下游电解折算</h3>
+              <div class="grid-3">
+                <label>水/压空辅材(元/t)<input type="number" step="5" data-econ="water_aux_rmb_t" /></label>
+                <label>人工维检(元/t)<input type="number" step="10" data-econ="labor_maintenance_rmb_t" /></label>
+                <label>折旧管理(元/t)<input type="number" step="10" data-econ="depreciation_overhead_rmb_t" /></label>
+                <label>基础环保(元/t)<input type="number" step="5" data-econ="env_base_rmb_t" /></label>
+                <label>动态脱硫(元/%S·t)<input type="number" step="2" data-econ="desulfurization_rmb_per_pct_s_t" /></label>
+                <label>废阳极残值(元/t)<input type="number" step="50" data-econ="reject_scrap_value_rmb_t" /></label>
+                <label>电解基准压降(mV)<input type="number" step="10" data-econ="smelter_base_voltage_drop_mv" /></label>
+                <label>电解网电价(元/kWh)<input type="number" step="0.02" data-econ="smelter_electricity_rmb_kwh" /></label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 5 Analytical Views -->
+      <div class="panel analysis-panel">
+        <div class="tabs-nav" id="analysisTabsNav">
+          <button class="tab-btn active" data-tab="diag">成品质量与风险诊断</button>
+          <button class="tab-btn" data-tab="profiles">煅烧·级配·鞍部·水冷剖面</button>
+          <button class="tab-btn" data-tab="baking">环式炉热解与裂纹分解</button>
+          <button class="tab-btn" data-tab="ledger">8工序物能台账</button>
+          <button class="tab-btn" data-tab="cost">成本核算与 What-if</button>
+        </div>
+
+        <div class="tabs-body">
+          <!-- Analysis 1: Quality & Risk Diagnostics -->
+          <div class="tab-pane active" id="tab-diag">
+            <div class="split-2">
+              <div class="card-box">
+                <h3>YS/T 285-2022 综合品质雷达图</h3>
+                <div id="radarChartContainer" class="svg-box"></div>
+              </div>
+              <div class="card-box">
+                <h3>成品微量元素 &amp; 基质中毒状态</h3>
+                <div id="chemistryGrid" class="chem-grid"></div>
+                <h3 style="margin-top:12px;">全厂 8 工序红黄灯机理诊断</h3>
+                <div id="diagnosticsList" class="diagnostics-list"></div>
+              </div>
+            </div>
+
+            <div class="card-box" style="margin-top:12px;">
+              <h3>成品阳极关键理化指标 vs. YS/T 285 行业底线</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="qualitySpecTable">
+                  <thead>
+                    <tr>
+                      <th>指标名称</th>
+                      <th class="num">预测值</th>
+                      <th>单位</th>
+                      <th>YS/T 285 判定限值</th>
+                      <th>状态</th>
+                      <th class="num">较基线 Delta</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Analysis 2: Profiles (01 Radial, 02-05 PSD40, 06 Saddle, 07 Water/Air Cooling) -->
+          <div class="tab-pane" id="tab-profiles">
+            <div class="split-2">
+              <div class="card-box">
+                <div class="section-title-row">
+                  <h3>01 罐式炉半罐径向温度与真密度剖面</h3>
+                  <span class="pill" id="calcinerProfilePill">--</span>
+                </div>
+                <div id="calcinerRadialContainer" class="svg-box"></div>
+              </div>
+              <div class="card-box">
+                <div class="section-title-row">
+                  <h3>02–05 40级骨料连续级配与二次破碎对比</h3>
+                  <span class="pill" id="psd40Pill">--</span>
+                </div>
+                <div id="psd40ChartContainer" class="svg-box"></div>
+              </div>
+            </div>
+
+            <div class="split-2" style="margin-top:12px;">
+              <div class="card-box">
+                <div class="section-title-row">
+                  <h3>06 生块 11 节点垂向鞍形体密分布</h3>
+                  <span class="pill" id="formingProfilePill">--</span>
+                </div>
+                <div id="saddleChartContainer" class="svg-box"></div>
+              </div>
+              <div class="card-box">
+                <h3>07 冷却物理量守恒与入炉水分闭环诊断</h3>
+                <div id="coolingDiagnosticBox" class="smelter-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Analysis 3: Ring Furnace Baking -->
+          <div class="tab-pane" id="tab-baking">
+            <div class="card-box">
+              <div class="section-title-row">
+                <h3>08 环式焙烧炉单周期热工曲线 (火道 / 表面 / 芯部)</h3>
+                <span class="pill" id="bakingCurvePill">--</span>
+              </div>
+              <div id="bakingThermalContainer" class="svg-box"></div>
+            </div>
+
+            <div class="split-2" style="margin-top:12px;">
+              <div class="card-box">
+                <h3>排挥发分内压、热梯度与四分量裂纹诊断</h3>
+                <div id="bakingPressureBox" class="smelter-box"></div>
+              </div>
+              <div class="card-box">
+                <h3>环式炉燃料自燃热平衡、焦油逃逸与吨铝净耗</h3>
+                <div id="bakingEnergyBox" class="smelter-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Analysis 4: 8-Stage State & Mass Balance Ledger -->
+          <div class="tab-pane" id="tab-ledger">
+            <div class="card-box">
+              <div class="section-title-row">
+                <h3>1.000 t 合格熟阳极全流程质量平衡闭合表</h3>
+                <span class="pill" id="massClosurePill">--</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="massBalanceTable">
+                  <thead>
+                    <tr>
+                      <th>物料流 / 环节</th>
+                      <th class="num">单耗 (t/t合格阳极)</th>
+                      <th class="num">年规模 (kt/年)</th>
+                      <th>说明与物理去向</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card-box" style="margin-top:12px;">
+              <h3>全厂 8 工序核心状态台账</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="stageLedgerTable">
+                  <thead>
+                    <tr>
+                      <th>工序</th>
+                      <th>核心输入/控制特征</th>
+                      <th>关键状态输出</th>
+                      <th>单耗/电耗贡献</th>
+                      <th>风险灯</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Analysis 5: Cost Accounting & What-if -->
+          <div class="tab-pane" id="tab-cost">
+            <div class="split-2">
+              <div class="card-box">
+                <h3>吨阳极成本瀑布与结构构成 (元/t)</h3>
+                <div id="costChartContainer" class="svg-box"></div>
+              </div>
+              <div class="card-box">
+                <h3>下游电解铝综合经济性评估 (元/t-Al)</h3>
+                <div id="smelterImpactBox" class="smelter-box"></div>
+                <div id="whatIfBox" class="whatif-box" style="margin-top:10px;"></div>
+              </div>
+            </div>
+
+            <div class="card-box" style="margin-top:12px;">
+              <h3>吨阳极机理成本核算明细</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="costTable">
+                  <thead>
+                    <tr>
+                      <th>类别</th>
+                      <th>成本科目</th>
+                      <th>单耗</th>
+                      <th>单价</th>
+                      <th class="num">金额 (元/t)</th>
+                      <th class="num">占比 (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card-box hidden" style="margin-top:12px;" id="whatIfTableCard">
+              <h3>What-if 基线对比明细</h3>
+              <div class="table-wrap">
+                <table class="data-table" id="whatIfTable">
+                  <thead>
+                    <tr>
+                      <th>关键指标</th>
+                      <th class="num">基线方案</th>
+                      <th class="num">当前方案</th>
+                      <th class="num">变化量 (Delta)</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE B: Batch Uncertainty & YS/T 285 QC Core-Drilling Sampling -->
+    <section class="workspace hidden" id="batchWorkspace">
+      <div class="panel params-panel">
+        <div class="tabs-body">
+          <div class="form-section">
+            <h3>批次蒙特卡洛与 YS/T 285 钻芯抽检设置</h3>
+            <div class="grid-3">
+              <label>整批阳极块数 N<input type="number" id="batch_n_blocks" value="160" min="30" max="400" step="20" /></label>
+              <label>随机钻芯数 n<input type="number" id="qc_sample_n" value="12" min="2" max="60" step="1" /></label>
+              <label>允许不合格块 c<input type="number" id="qc_max_defects" value="0" min="0" max="10" step="1" /></label>
+              <label>生焦 S–V 相关 ρ<input type="number" id="batch_sv_rho" value="0.72" min="-0.95" max="0.95" step="0.05" /></label>
+              <label>随机种子 Seed<input type="number" id="batch_seed" value="42" step="1" /></label>
+            </div>
+            <div class="btn-group-col">
+              <button id="btnRunSigmaPoint" class="btn btn-secondary">1. 运行快速方差归因 (Sigma-Point · &lt;0.5s)</button>
+              <button id="btnRunBatchLhs" class="btn btn-primary">2. 运行整批蒙特卡洛 &amp; 虚拟钻芯抽检 (LHS + 方差归因)</button>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h3>来料与工序波动源分布设置 (Std 调节)</h3>
+            <div class="table-wrap">
+              <table class="data-table unc-table" id="uncertaintyTable">
+                <thead>
+                  <tr>
+                    <th>启用</th>
+                    <th>波动源名称</th>
+                    <th>分布</th>
+                    <th class="num">Std</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel analysis-panel">
+        <div class="tabs-body">
+          <div class="batch-kpi-strip">
+            <div class="kpi-card">
+              <div class="kpi-label">整批真实合格率 (8项全达标)</div>
+              <div class="kpi-value" id="bKpiYield">--</div>
+              <div class="kpi-sub" id="bKpiYieldSub">模拟块数 --</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">实验室抽检通过概率</div>
+              <div class="kpi-value" id="bKpiAccept">--</div>
+              <div class="kpi-sub" id="bKpiAcceptSub">n=-- , c=--</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">抽检漏判风险 (False-Pass Risk)</div>
+              <div class="kpi-value" id="bKpiFalsePass">--</div>
+              <div class="kpi-sub" id="bKpiFalsePassSub">整批超标却误判放行概率</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">质量波动隐性经济损失</div>
+              <div class="kpi-value" id="bKpiEconDrift">--</div>
+              <div class="kpi-sub" id="bKpiEconDriftSub">整批有效吨成本 --</div>
+            </div>
+          </div>
+
+          <div class="split-2">
+            <div class="card-box">
+              <div class="section-title-row">
+                <h3>整批分布 16-Bin 直方图 &amp; Jensen 漂移</h3>
+                <select id="histMetricSelect" class="compact-select" style="width:auto;"></select>
+              </div>
+              <div id="batchHistContainer" class="svg-box"></div>
+            </div>
+            <div class="card-box">
+              <h3>质量方差来源帕累托图 (Sigma-Point 归因)</h3>
+              <div id="varianceParetoContainer" class="svg-box"></div>
+            </div>
+          </div>
+
+          <div class="card-box" style="margin-top:12px;">
+            <h3>整批真实分布 vs. 实验室钻芯抽样 95% 置信区间统计</h3>
+            <div class="table-wrap">
+              <table class="data-table" id="batchStatsTable">
+                <thead>
+                  <tr>
+                    <th>指标</th>
+                    <th class="num">额定点</th>
+                    <th class="num">整批均值 (漂移)</th>
+                    <th class="num">P05 – P95 区间</th>
+                    <th class="num">Cpk</th>
+                    <th class="num">单项达标率</th>
+                    <th class="num">抽样样本 95% CI</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
