@@ -74,13 +74,17 @@ RISK_FLAG_GLOSSARY: Dict[str, Dict[str, str]] = {
     "HIGH_MATRIX_SODIUM_CATALYSIS": {"level": "warn", "title": "基质钠催化CO₂氧化预警", "advice": "残极比例偏高或含Na过高，建议强化残极清理抛丸并监控电解阳极掉渣率。"},
     "HIGH_SHRINKAGE_CONFLICT_RISK": {"level": "warn", "title": "骨料与残极收缩不匹配冲突", "advice": "高配比刚性残极与欠烧焦混配将导致焙烧热胀冷缩拉裂。"},
     # Stage 05: Kneading & Cooling
-    "COARSE_CORE_THERMAL_LAG": {"level": "warn", "title": "粗颗粒芯部预热滞后", "advice": "粗粒中心温度落后于细粉，导致沥青粘附浸润不足，可延长预热停留时间或提高蒸汽压。"},
-    "FINES_OXIDATIVE_SCORCHING": {"level": "warn", "title": "细粉过热氧化结焦预警", "advice": "预热温度过高导致粉料表面氧化并加速沥青老化变脆。"},
-    "SEVERE_PITCH_FILTER_CAKE_BLOCKING": {"level": "fail", "title": "高QI沥青滤饼堵孔", "advice": "原生QI过高在开口孔隙表面形成滤饼阻滞渗透，导致“假自由沥青”膨胀和锚定率骤降。"},
-    "WHITE_SPOT_AGGLOMERATE_DEFECT": {"level": "warn", "title": "混捏白点分散不均", "advice": "混捏剪切功或停留时间不足，糊料残留未润湿干粉团块，建议延长混捏或调高转速。"},
-    "INCOMPLETE_MOISTURE_FLASH_EVAP": {"level": "fail", "title": "喷水闪蒸脱水不彻底", "advice": "混捏冷却器抽风负压不足或喷水过量，残留水分入炉会引发焙烧蒸汽爆裂。"},
-    "STIFF_PASTE_HIGH_YIELD_STRESS": {"level": "warn", "title": "成型入模糊料屈服应力过高", "advice": "糊温过低或偏干，振动液化不充分，需提高混捏/成型温度或补加微量沥青。"},
-    "SOFT_BLEEDING_LOW_VISCOSITY_PASTE": {"level": "warn", "title": "糊料过稀易渗漏与变形", "advice": "成型粘度过低，振动期容易析出自由沥青并造成脱模塌块。"},
+    "PREHEATER_COLD_CORE_THERMAL_LAG": {"level": "warn", "title": "粗颗粒芯部预热滞后", "advice": "粗粒中心温度明显落后于细粉，建议延长预热时间或间歇混捏锅干混时间。"},
+    "FALSE_OVERPITCHING_PORE_STARVATION": {"level": "warn", "title": "假自由沥青泛油与孔内饥饿", "advice": "沥青未有效渗入骨料开口气孔，游离在颗粒外造成表面泛油与黏结锚定不足。"},
+    "QI_PORE_THROAT_CAKE_BLOCKING": {"level": "fail", "title": "高QI沥青滤饼堵孔", "advice": "原生QI或中间相偏高在开口孔隙表面形成滤饼阻滞渗透，导致浸润率与锚定率骤降。"},
+    "LOW_BETA_RESIN_WEAK_BINDER": {"level": "warn", "title": "β-树脂偏低导致黏结润湿弱", "advice": "TI-QI 差值（β-树脂）偏低，焦粒界面润湿铺展与焙烧粘结碳架偏弱，建议复配高β树脂沥青。"},
+    "BATCH_KNEADER_OVERFILL_DEAD_ZONE": {"level": "warn", "title": "间歇混捏锅装料过满出现死角", "advice": "装料系数超过 0.76，Σ桨叶有效剪切区受阻、白点分散不均且升温不足，建议控制装料系数在 0.60–0.70。"},
+    "UNDISPERSED_FINES_WHITE_SPOT_DEFECT": {"level": "warn", "title": "混捏干粉团块白点分散不均", "advice": "有效剪切功或湿混时间不足，糊料残留未润湿白点，可延长干/湿混捏时间或提升桨叶转速。"},
+    "OVER_KNEADING_AGGREGATE_CRUSHING_DRYOUT": {"level": "warn", "title": "过度混捏二次破碎吸干沥青", "advice": "机械能过强压碎多孔骨料，新增比表面积吸干游离沥青并导致糊料发僵。"},
+    "RESIDUAL_STEAM_SPRINGBACK_CRACK_RISK": {"level": "fail", "title": "喷水冷却残留水分超标", "advice": "混捏冷却器抽风负压不足或喷水过量，残留水分入模/入炉会诱发蒸汽鼓包或剥落。"},
+    "STIFF_PASTE_UNDERCOMPACTION_RISK": {"level": "warn", "title": "成型入模糊料塑性偏低（发僵）", "advice": "糊料屈服应力过高，振动液化不充分，需提高混捏夹套温度或核对沥青黏度。"},
+    "SLUMPING_PASTE_DEFORMATION_RISK": {"level": "warn", "title": "成型入模糊料过软易塌块", "advice": "糊温偏高或自由沥青偏多，塑性指数过大，脱模后易发生自重塌陷与粘模。"},
+    "PITCH_THERMAL_AGING_LIGHT_OIL_LOSS": {"level": "warn", "title": "混捏过热导致沥青轻组分挥发老化", "advice": "糊温或夹套温度偏高且混捏时间长，造成实际软化点上移、黏度攀升。"},
     # Stage 06: Vibro Forming
     "VACUUM_HOOD_SEAL_LEAK_DEGRADATION": {"level": "warn", "title": "抽真空密封罩泄漏降效", "advice": "抽真空绝对压力未达标，脱气残气量上升，请检查真空泵与压模密封圈。"},
     "NO_VACUUM_MISSING_PREVIB_DEGASSING": {"level": "warn", "title": "常压成型缺乏预抽真空脱气", "advice": "截留气体无法充分排出，绝热回弹层裂风险明显高于抽真空机组。"},
@@ -128,9 +132,21 @@ def _to_json_safe(val: Any) -> Any:
     return val
 
 
+_OPTIONAL_NUMERIC_FIELDS = (
+    "Q_air_m3_h",
+    "OTI_index",
+    "T_cw_out_C",
+    "baghouse_instant_pct",
+    "T_jacket_C",
+    "tau_knead_min",
+)
+
+
 def _coerce_value(cur_val: Any, new_val: Any, field_name: str) -> Any:
-    if new_val is None:
-        return cur_val if field_name != "baghouse_instant_pct" and field_name != "Q_air_m3_h" and field_name != "OTI_index" and field_name != "T_flue_overrides" and field_name != "T_cw_out_C" else None
+    if new_val is None or (isinstance(new_val, str) and new_val.strip() == "" and field_name in _OPTIONAL_NUMERIC_FIELDS):
+        if field_name in _OPTIONAL_NUMERIC_FIELDS or field_name == "T_flue_overrides":
+            return None
+        return cur_val
     if field_name == "T_flue_overrides":
         if isinstance(new_val, dict):
             return {int(k): float(v) for k, v in new_val.items()}
@@ -146,9 +162,8 @@ def _coerce_value(cur_val: Any, new_val: Any, field_name: str) -> Any:
     if isinstance(cur_val, str):
         return str(new_val)
     if cur_val is None:
-        # Optional numeric fields
-        if field_name in ("Q_air_m3_h", "OTI_index", "T_cw_out_C", "baghouse_instant_pct"):
-            return float(new_val) if str(new_val).strip() != "" else None
+        if field_name in _OPTIONAL_NUMERIC_FIELDS:
+            return float(new_val)
     return new_val
 
 
@@ -500,15 +515,26 @@ def compare_mechanistic_scenarios(
     return {"deltas": deltas}
 
 
+def _use_batch_kneader(cfg: FullChainConfig) -> FullChainConfig:
+    cfg.kneader_cooler.kneader_type = "batch_sigma_kneader"
+    cfg.kneader_cooler.batch_charge_kg = 2500.0
+    cfg.kneader_cooler.t_dry_mix_min = 8.0
+    cfg.kneader_cooler.t_wet_knead_min = 35.0
+    cfg.kneader_cooler.N_blade_fast_rpm = 24.0
+    cfg.kneader_cooler.fill_degree = 0.65
+    cfg.kneader_cooler.T_jacket_C = 176.0
+    return cfg
+
+
 def _build_presets() -> Dict[str, Dict[str, Any]]:
     # 1. Standard Healthy
-    c1 = FullChainConfig()
+    c1 = _use_batch_kneader(FullChainConfig())
     c1.baghouse_dosing.dosing_mode = "loss_in_weight_feeder"
     c1.pitch.actual_new_pitch_paste_wt_pct = 14.95
     e1 = EconomicConfig()
 
     # 2. Purchased CPC + VRM + Loss-in-weight
-    c2 = FullChainConfig(coke_source_mode="purchased_cpc")
+    c2 = _use_batch_kneader(FullChainConfig(coke_source_mode="purchased_cpc"))
     c2.grinding_op.mill_type = "vertical_roller_mill"
     c2.grinding_op.Q_air_m3_h = 28000.0
     c2.baghouse_dosing.dosing_mode = "loss_in_weight_feeder"
@@ -516,7 +542,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     e2 = EconomicConfig()
 
     # 3. Bimodal Under-Calcined Trap + High-Na Dirty Butt
-    c3 = FullChainConfig()
+    c3 = _use_batch_kneader(FullChainConfig())
     c3.green_coke.moisture_wt_pct = 8.5
     c3.green_coke.d_p_mean_mm = 6.2
     c3.green_coke.fines_lt_1mm_pct = 18.0
@@ -532,7 +558,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     e3 = EconomicConfig(green_coke_price_rmb_t=2050.0, butts_price_rmb_t=2750.0)
 
     # 4. High Sulfur Puffing + Rotary Valve Flushing Spike
-    c4 = FullChainConfig()
+    c4 = _use_batch_kneader(FullChainConfig())
     c4.green_coke.S_db_wt_pct = 3.8
     c4.green_coke.V_ppm = 520.0
     c4.green_coke.Ni_ppm = 260.0
@@ -542,7 +568,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     e4 = EconomicConfig(green_coke_price_rmb_t=1820.0)
 
     # 5. Atmospheric Forming + Over-Pitch Water Glaze Burst
-    c5 = FullChainConfig()
+    c5 = _use_batch_kneader(FullChainConfig())
     c5.baghouse_dosing.dosing_mode = "loss_in_weight_feeder"
     c5.pitch.actual_new_pitch_paste_wt_pct = 16.35
     c5.vibro_op.vacuum_enabled = False
@@ -553,7 +579,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     e5 = EconomicConfig()
 
     # 6. Summer Natural Air Cooling + Top Layer Thin Cover + High Leakage
-    c6 = FullChainConfig()
+    c6 = _use_batch_kneader(FullChainConfig())
     c6.baghouse_dosing.dosing_mode = "loss_in_weight_feeder"
     c6.pitch.actual_new_pitch_paste_wt_pct = 14.90
     c6.green_cooling.cooling_mode = "air_cooling"

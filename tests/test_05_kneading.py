@@ -141,6 +141,72 @@ class TestPreheatingKneadingGolden(unittest.TestCase):
         out_casc = simulate_preheating_kneading(up=up_casc)
         self.assertGreater(out_casc.baking_bond_anchor_index_pct, 85.0)
 
+    def test_case6_chinese_batch_sigma_kneader_standard(self):
+        kc = KneaderAndCoolerInput(
+            kneader_type="batch_sigma_kneader",
+            batch_charge_kg=2500.0,
+            t_dry_mix_min=8.0,
+            t_wet_knead_min=35.0,
+            N_blade_fast_rpm=24.0,
+            fill_degree=0.65,
+            T_jacket_C=176.0,
+        )
+        out = simulate_preheating_kneading(kc=kc)
+        self.assertEqual(out.kneader_type_used, "batch_sigma_kneader")
+        self.assertAlmostEqual(out.batch_cycle_time_min, 50.0, delta=0.1)
+        self.assertAlmostEqual(out.kneader_throughput_t_h, 3.00, delta=0.05)
+        self.assertAlmostEqual(out.specific_mixing_energy_kWh_t, 3.85, delta=0.15)
+        self.assertLess(out.dry_mix_lag_after_C, 1.2)
+        self.assertGreater(out.pore_infiltration_efficiency_pct, 95.0)
+        self.assertLess(out.white_spot_defect_pct, 1.0)
+        self.assertEqual(out.risk_flags, [])
+
+    def test_case7_batch_kneader_overfill_dead_zone_and_thermal_aging(self):
+        kc_over = KneaderAndCoolerInput(
+            kneader_type="batch_sigma_kneader",
+            t_dry_mix_min=3.0,
+            t_wet_knead_min=15.0,
+            fill_degree=0.84,
+            T_jacket_C=176.0,
+        )
+        out_over = simulate_preheating_kneading(kc=kc_over)
+        self.assertIn("BATCH_KNEADER_OVERFILL_DEAD_ZONE", out_over.risk_flags)
+        self.assertIn("UNDISPERSED_FINES_WHITE_SPOT_DEFECT", out_over.risk_flags)
+        self.assertGreater(out_over.white_spot_defect_pct, 3.0)
+
+        kc_hot = KneaderAndCoolerInput(
+            kneader_type="batch_sigma_kneader",
+            t_dry_mix_min=10.0,
+            t_wet_knead_min=60.0,
+            fill_degree=0.65,
+            T_jacket_C=205.0,
+        )
+        out_hot = simulate_preheating_kneading(kc=kc_hot)
+        self.assertIn("PITCH_THERMAL_AGING_LIGHT_OIL_LOSS", out_hot.risk_flags)
+        self.assertGreater(out_hot.SP_effective_C, 113.0)
+
+    def test_case8_pitch_beta_resin_and_lab_two_point_viscosity_calibration(self):
+        pitch_low_beta = CoalTarPitchInput(TI_wt_pct=21.0, QI_wt_pct=8.5)
+        out_low = simulate_preheating_kneading(pitch=pitch_low_beta)
+        self.assertAlmostEqual(out_low.beta_resin_wt_pct, 12.5, delta=0.1)
+        self.assertIn("LOW_BETA_RESIN_WEAK_BINDER", out_low.risk_flags)
+
+        pitch_hi_beta = CoalTarPitchInput(TI_wt_pct=34.0, QI_wt_pct=8.5)
+        out_hi = simulate_preheating_kneading(pitch=pitch_hi_beta)
+        self.assertGreater(out_hi.baking_bond_anchor_index_pct, out_low.baking_bond_anchor_index_pct)
+
+        pitch_2pt = CoalTarPitchInput(
+            viscosity_mode="lab_two_point",
+            T_visc_1_C=160.0,
+            visc_1_mPa_s=2800.0,
+            T_visc_2_C=180.0,
+            visc_2_mPa_s=620.0,
+        )
+        out_2pt = simulate_preheating_kneading(pitch=pitch_2pt)
+        self.assertEqual(len(out_2pt.pitch_visc_curve_T_C), 8)
+        self.assertGreater(out_2pt.pitch_visc_160C_mPa_s, 2800.0)  # +aging shift
+        self.assertGreater(out_2pt.eta_throat_Pa_s, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()

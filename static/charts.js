@@ -81,9 +81,9 @@ export function renderMechanisticPFD(container, result, economics, riskGlossary,
     {
       tab: "stage05_07",
       section: "sec-stage05",
-      title: "05 预热混捏冷却",
+      title: s05.kneader_type_used === "batch_sigma_kneader" ? "05 间歇混捏锅" : (s05.kneader_type_used === "intensive_mixer" ? "05 强力混捏机" : "05 连续混捏机"),
       line1: `渗透 ${s05.pore_infiltration_efficiency_pct.toFixed(1)}% | 白点 ${s05.white_spot_defect_pct.toFixed(2)}%`,
-      line2: `糊温 ${s05.T_forming_inlet_C.toFixed(1)}°C | 水分 ${s05.residual_moisture_wt_pct.toFixed(2)}%`,
+      line2: `β树脂 ${s05.beta_resin_wt_pct.toFixed(1)}% | 糊温 ${s05.T_forming_inlet_C.toFixed(1)}°C`,
       status: stageBadgeStatus(s05.risk_flags, riskGlossary),
       flagCount: s05.risk_flags.length,
     },
@@ -559,6 +559,72 @@ export function renderVariancePareto(container, varianceDrivers) {
     svg += `<rect x="${m.l}" y="${y.toFixed(1)}" width="${Math.max(2, bw).toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${color}" opacity="0.86" />`;
     svg += `<text x="${(m.l + Math.max(2, bw) + 6).toFixed(1)}" y="${(y + bh / 2 + 4).toFixed(1)}" font-size="10.5" font-family="monospace" font-weight="600" fill="#0f172a">${d.variance_share_pct.toFixed(1)}%</text>`;
   });
+  svg += `</svg>`;
+  container.innerHTML = svg;
+}
+
+export function renderPitchViscosityCurve(container, stage05, pitchCfg) {
+  const temps = stage05.pitch_visc_curve_T_C || [];
+  const viscs = stage05.pitch_visc_curve_mPa_s || [];
+  if (temps.length === 0) return;
+
+  const w = 640;
+  const h = 215;
+  const m = { l: 56, r: 24, t: 24, b: 34 };
+  const pw = w - m.l - m.r;
+  const ph = h - m.t - m.b;
+
+  const tMin = 140;
+  const tMax = 210;
+  const logMin = Math.log10(60);
+  const logMax = Math.log10(Math.max(8000, ...viscs) * 1.15);
+
+  const sx = (t) => m.l + ((t - tMin) / (tMax - tMin)) * pw;
+  const sy = (v) => m.t + ph - ((Math.log10(Math.max(60, v)) - logMin) / (logMax - logMin)) * ph;
+
+  let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="210" xmlns="${NS}">`;
+
+  // Shaded optimal 100-350 mPa.s pore wetting window
+  const y350 = sy(350);
+  const y100 = sy(100);
+  svg += `<rect x="${m.l}" y="${y350.toFixed(1)}" width="${pw}" height="${Math.max(2, y100 - y350).toFixed(1)}" fill="rgba(16, 185, 129, 0.12)" />`;
+  svg += `<text x="${m.l + pw - 6}" y="${(y350 + 13).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#047857">最佳孔隙渗入黏度窗 (100–350 mPa·s)</text>`;
+
+  [100, 300, 1000, 3000].forEach((val) => {
+    if (Math.log10(val) <= logMax) {
+      const y = sy(val);
+      svg += `<line x1="${m.l}" y1="${y.toFixed(1)}" x2="${m.l + pw}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
+      svg += `<text x="${m.l - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="10" fill="#64748b">${val}</text>`;
+    }
+  });
+
+  temps.forEach((t) => {
+    const x = sx(t);
+    svg += `<line x1="${x.toFixed(1)}" y1="${m.t}" x2="${x.toFixed(1)}" y2="${m.t + ph}" stroke="#f1f5f9" stroke-width="1" />`;
+    svg += `<text x="${x.toFixed(1)}" y="${h - 14}" text-anchor="middle" font-size="10" fill="#64748b">${t}°C</text>`;
+  });
+
+  const pts = temps.map((t, i) => `${sx(t).toFixed(1)},${sy(viscs[i]).toFixed(1)}`).join(" ");
+  svg += `<polyline points="${pts}" fill="none" stroke="#2563eb" stroke-width="2.4" />`;
+
+  // Operating throat point
+  const tTh = Math.max(tMin, Math.min(tMax, stage05.T_throat_C));
+  const etaThMpa = stage05.eta_throat_Pa_s * 1000.0;
+  svg += `<circle cx="${sx(tTh).toFixed(1)}" cy="${sy(etaThMpa).toFixed(1)}" r="4.5" fill="#dc2626" />`;
+  svg += `<text x="${(sx(tTh) + 7).toFixed(1)}" y="${(sy(etaThMpa) - 5).toFixed(1)}" font-size="10" font-weight="600" fill="#dc2626">喉口渗透 ${tTh.toFixed(0)}°C (${etaThMpa.toFixed(0)} mPa·s)</text>`;
+
+  if (pitchCfg && pitchCfg.viscosity_mode === "lab_two_point") {
+    [
+      [pitchCfg.T_visc_1_C, pitchCfg.visc_1_mPa_s],
+      [pitchCfg.T_visc_2_C, pitchCfg.visc_2_mPa_s],
+    ].forEach(([tp, vp]) => {
+      if (tp >= tMin && tp <= tMax) {
+        svg += `<rect x="${(sx(tp) - 4).toFixed(1)}" y="${(sy(vp) - 4).toFixed(1)}" width="8" height="8" fill="#d97706" stroke="#fff" stroke-width="1" />`;
+      }
+    });
+  }
+
+  svg += `<text x="${m.l + 8}" y="13" font-size="10.5" fill="#1d4ed8">β-树脂(TI-QI): ${stage05.beta_resin_wt_pct.toFixed(1)}% · 实际老化软化点: ${stage05.SP_effective_C.toFixed(1)}°C · 160°C=${stage05.pitch_visc_160C_mPa_s.toFixed(0)} / 180°C=${stage05.pitch_visc_180C_mPa_s.toFixed(0)} / 200°C=${stage05.pitch_visc_200C_mPa_s.toFixed(0)} mPa·s</text>`;
   svg += `</svg>`;
   container.innerHTML = svg;
 }

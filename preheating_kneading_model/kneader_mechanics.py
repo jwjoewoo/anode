@@ -4,8 +4,12 @@ import math
 from typing import Dict
 import numpy as np
 
-from .grid_fallback import D_REP_40, N_BINS_40, N_COARSE, passing_fraction_40, solve_cpm_packing_40
-from .pitch_rheology import clip_val, compute_pitch_wetting_and_qi_blocking, pitch_viscosity_vft
+from .grid_fallback import D_REP_40, N_COARSE, passing_fraction_40, solve_cpm_packing_40
+from .pitch_rheology import (
+    clip_val,
+    compute_pitch_wetting_and_qi_blocking,
+    pitch_viscosity_model,
+)
 from .schemas import (
     CoalTarPitchInput,
     KneaderAndCoolerInput,
@@ -27,39 +31,104 @@ def run_kneader_mechanics(
     m_paste_tot = 100.0 + m_new_pitch
     v_pitch_act_tot = (up.remelted_old_pitch_kg_per_100kg + m_new_pitch) / pitch.rho_pitch_solid_g_cm3
 
-    if kc.kneader_type == "twin_shaft_continuous":
-        tau_knead = kc.tau_knead_min if kc.tau_knead_min is not None else 7.5
-        T_jacket = kc.T_jacket_C if kc.T_jacket_C is not None else 185.0
-        gamma_dot = 1.15 * kc.N_shaft_rpm * (0.70 + 0.50 * kc.fill_degree)
-        E_mix = 2.15 * ((kc.N_shaft_rpm / 34.0) ** 1.3) * (tau_knead / 7.5) * (kc.fill_degree / 0.65)
-        U_jac = 0.18 * (tau_knead / 7.5)
-        kappa_eq = 1.00
-    else:
-        tau_knead = kc.tau_knead_min if kc.tau_knead_min is not None else 3.5
-        T_jacket = kc.T_jacket_C if kc.T_jacket_C is not None else 172.0
-        gamma_dot = 22.0 * kc.v_rotor_tip_m_s
-        E_mix = 5.80 * ((kc.v_rotor_tip_m_s / 14.0) ** 1.75) * (tau_knead / 3.5)
-        U_jac = 0.10 * (tau_knead / 3.5)
-        kappa_eq = 1.85
-
     cp_dry = 1.12
     cp_pitch = 1.85
     C_tot = 100.0 * cp_dry + m_new_pitch * cp_pitch
     cp_paste = C_tot / m_paste_tot
 
-    T_mix_init = (100.0 * cp_dry * pre_info["T_dry_true"] + m_new_pitch * cp_pitch * pitch.T_pitch_spray_C) / C_tot
-    dT_visc = 3.6 * E_mix / cp_paste
-    w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val(pre.tau_preheat_min / 6.0, 0.20, 0.92)))
-    dT_evap = (w_rem_pre / 100.0) * (2260.0 / cp_paste)
-    T_pre_jac = T_mix_init + dT_visc - dT_evap
-    T_knead_hot = T_pre_jac + U_jac * (T_jacket - T_pre_jac)
+    if kc.kneader_type == "batch_sigma_kneader":
+        t_dry = kc.t_dry_mix_min
+        t_wet = kc.t_wet_knead_min
+        tau_knead = t_wet
+        T_jacket = kc.T_jacket_C if kc.T_jacket_C is not None else 176.0
 
-    dT_sp_vol = 0.08 * max(T_knead_hot - 170.0, 0.0) * (tau_knead / 5.0)
-    sp_eff = pitch.softening_point_C + up.binder_softening_point_shift_C + dT_sp_vol
+        # Stage A inside pot: dry aggregate mixing equalizes coarse/fine temperature lag & purges surface steam
+        dT_lag_after = pre_info["dT_core_lag"] * math.exp(-t_dry / 6.5)
+        T_coarse_after = pre_info["T_dry_true"] - 0.85 * dT_lag_after
+        T_dry_after = pre_info["T_dry_true"] + 0.12 * (t_dry / 8.0) * (T_jacket - pre_info["T_dry_true"])
 
-    T_throat = T_knead_hot - 0.62 * max(T_knead_hot - pre_info["T_coarse_core"], 0.0) * math.exp(-tau_knead / 7.5)
-    eta_throat = pitch_viscosity_vft(T_throat, sp_eff, pitch.QI_wt_pct)
-    eta_bulk = pitch_viscosity_vft(T_knead_hot, sp_eff, pitch.QI_wt_pct)
+        # Overfill (>72%) or severe underfill (<45%) introduces dead zones along sigma-blade swept volume
+        dead_zone = (
+            1.0
+            + 3.4 * (max(kc.fill_degree - 0.72, 0.0) ** 1.4)
+            + 1.5 * (max(0.45 - kc.fill_degree, 0.0) ** 1.3)
+        )
+        gamma_dot = 0.95 * kc.N_blade_fast_rpm * (0.65 + 0.55 * min(kc.fill_degree, 0.75)) / dead_zone
+        E_mix = (
+            3.85
+            * ((kc.N_blade_fast_rpm / 24.0) ** 1.25)
+            * ((0.35 * t_dry + t_wet) / 37.8)
+            * ((kc.fill_degree / 0.65) ** 0.85)
+        )
+        U_jac = clip_val(0.38 * (t_wet / 35.0), 0.10, 0.70)
+        kappa_eq = 0.24 / dead_zone
+
+        T_mix_init = (100.0 * cp_dry * T_dry_after + m_new_pitch * cp_pitch * pitch.T_pitch_spray_C) / C_tot
+        dT_visc = 3.6 * E_mix / cp_paste
+        w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val((pre.tau_preheat_min + 0.6 * t_dry) / 6.0, 0.20, 0.96)))
+        dT_evap = (w_rem_pre / 100.0) * (2260.0 / cp_paste)
+        dT_hood_loss = 3.5 * (t_wet / 35.0)
+        T_pre_jac = T_mix_init + dT_visc - dT_evap - dT_hood_loss
+        T_knead_hot = T_pre_jac + U_jac * (T_jacket - T_pre_jac)
+
+        dT_sp_vol = 0.065 * max(T_knead_hot - 168.0, 0.0) * ((t_wet / 30.0) ** 1.1)
+        sp_eff = pitch.softening_point_C + up.binder_softening_point_shift_C + dT_sp_vol
+        T_throat = T_knead_hot - 0.50 * max(T_knead_hot - T_coarse_after, 0.0) * math.exp(-t_wet / 12.0)
+
+        batch_cycle_time_min = t_dry + t_wet + 7.0
+        kneader_throughput_t_h = (kc.batch_charge_kg / 1000.0) * (60.0 / batch_cycle_time_min)
+        crush_scale = 0.0055 * ((E_mix / 3.85) ** 1.25)
+    elif kc.kneader_type == "twin_shaft_continuous":
+        tau_knead = kc.tau_knead_min if kc.tau_knead_min is not None else 7.5
+        T_jacket = kc.T_jacket_C if kc.T_jacket_C is not None else 185.0
+        dT_lag_after = pre_info["dT_core_lag"]
+        dead_zone = 1.0
+        gamma_dot = 1.15 * kc.N_shaft_rpm * (0.70 + 0.50 * kc.fill_degree)
+        E_mix = 2.15 * ((kc.N_shaft_rpm / 34.0) ** 1.3) * (tau_knead / 7.5) * (kc.fill_degree / 0.65)
+        U_jac = 0.18 * (tau_knead / 7.5)
+        kappa_eq = 1.00
+
+        T_mix_init = (100.0 * cp_dry * pre_info["T_dry_true"] + m_new_pitch * cp_pitch * pitch.T_pitch_spray_C) / C_tot
+        dT_visc = 3.6 * E_mix / cp_paste
+        w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val(pre.tau_preheat_min / 6.0, 0.20, 0.92)))
+        dT_evap = (w_rem_pre / 100.0) * (2260.0 / cp_paste)
+        T_pre_jac = T_mix_init + dT_visc - dT_evap
+        T_knead_hot = T_pre_jac + U_jac * (T_jacket - T_pre_jac)
+
+        dT_sp_vol = 0.08 * max(T_knead_hot - 170.0, 0.0) * (tau_knead / 5.0)
+        sp_eff = pitch.softening_point_C + up.binder_softening_point_shift_C + dT_sp_vol
+        T_throat = T_knead_hot - 0.62 * max(T_knead_hot - pre_info["T_coarse_core"], 0.0) * math.exp(-tau_knead / 7.5)
+
+        batch_cycle_time_min = 0.0
+        kneader_throughput_t_h = 22.0 * (kc.fill_degree / 0.65) * (7.5 / max(tau_knead, 1.0))
+        crush_scale = 0.014 * ((E_mix / 2.2) ** 1.35)
+    else:
+        tau_knead = kc.tau_knead_min if kc.tau_knead_min is not None else 3.5
+        T_jacket = kc.T_jacket_C if kc.T_jacket_C is not None else 172.0
+        dT_lag_after = pre_info["dT_core_lag"]
+        dead_zone = 1.0
+        gamma_dot = 22.0 * kc.v_rotor_tip_m_s
+        E_mix = 5.80 * ((kc.v_rotor_tip_m_s / 14.0) ** 1.75) * (tau_knead / 3.5)
+        U_jac = 0.10 * (tau_knead / 3.5)
+        kappa_eq = 1.85
+
+        T_mix_init = (100.0 * cp_dry * pre_info["T_dry_true"] + m_new_pitch * cp_pitch * pitch.T_pitch_spray_C) / C_tot
+        dT_visc = 3.6 * E_mix / cp_paste
+        w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val(pre.tau_preheat_min / 6.0, 0.20, 0.92)))
+        dT_evap = (w_rem_pre / 100.0) * (2260.0 / cp_paste)
+        T_pre_jac = T_mix_init + dT_visc - dT_evap
+        T_knead_hot = T_pre_jac + U_jac * (T_jacket - T_pre_jac)
+
+        dT_sp_vol = 0.08 * max(T_knead_hot - 170.0, 0.0) * (tau_knead / 5.0)
+        sp_eff = pitch.softening_point_C + up.binder_softening_point_shift_C + dT_sp_vol
+        T_throat = T_knead_hot - 0.62 * max(T_knead_hot - pre_info["T_coarse_core"], 0.0) * math.exp(-tau_knead / 7.5)
+
+        batch_cycle_time_min = 0.0
+        kneader_throughput_t_h = 28.0 * (3.5 / max(tau_knead, 1.0))
+        crush_scale = 0.014 * ((E_mix / 2.2) ** 1.35)
+
+    eta_throat = pitch_viscosity_model(T_throat, sp_eff, pitch)
+    eta_bulk = pitch_viscosity_model(T_knead_hot, sp_eff, pitch)
 
     phi_wet, zeta_qi = compute_pitch_wetting_and_qi_blocking(pitch)
     tau_s = 60.0 * tau_knead
@@ -71,7 +140,10 @@ def run_kneader_mechanics(
 
     # Secondary aggregate crushing on 40-bin grid
     eps_coke = up.porosity_coke_pct / 100.0
-    f_crush = clip_val(0.014 * ((E_mix / 2.2) ** 1.35) * (1.0 + 4.2 * max(eps_coke - 0.20, 0.0)), 0.0, 0.35)
+    if kc.kneader_type == "batch_sigma_kneader":
+        f_crush = clip_val(crush_scale * (1.0 + 3.5 * max(eps_coke - 0.20, 0.0)), 0.0, 0.20)
+    else:
+        f_crush = clip_val(crush_scale * (1.0 + 4.2 * max(eps_coke - 0.20, 0.0)), 0.0, 0.35)
     dw_coarse = np.minimum(0.55 * w_hot_in[:N_COARSE], w_hot_in[:N_COARSE] * f_crush * ((D_REP_40[:N_COARSE] / 5000.0) ** 0.35))
     f_coarse_crushed = float(np.sum(dw_coarse))
 
@@ -94,9 +166,14 @@ def run_kneader_mechanics(
 
     # Fines agglomerate dispersion
     f_bh_fines = clip_val(up.wt_baghouse_dust_pct / max(up.wt_mill_fines_pct + up.wt_baghouse_dust_pct, 1.0), 0.0, 0.80)
-    tau_shear = 0.055 * eta_bulk * gamma_dot + 1.05 * E_mix
-    tau_agg_eff = up.agglomerate_yield_stress_kPa * (0.55 + 1.45 * f_bh_fines)
-    I_disp = 1.0 - math.exp(-1.55 * ((tau_shear / max(tau_agg_eff, 0.2)) ** 1.45) * ((tau_knead / 3.0) ** 0.35))
+    if kc.kneader_type == "batch_sigma_kneader":
+        tau_shear = (0.055 * eta_bulk * gamma_dot + 0.78 * E_mix) / dead_zone
+        tau_agg_eff = up.agglomerate_yield_stress_kPa * (0.55 + 1.45 * f_bh_fines) * (1.0 - 0.12 * min(kc.t_dry_mix_min / 10.0, 1.0))
+        I_disp = 1.0 - math.exp(-1.55 * ((tau_shear / max(tau_agg_eff, 0.2)) ** 1.45) * ((tau_knead / 22.0) ** 0.45))
+    else:
+        tau_shear = 0.055 * eta_bulk * gamma_dot + 1.05 * E_mix
+        tau_agg_eff = up.agglomerate_yield_stress_kPa * (0.55 + 1.45 * f_bh_fines)
+        I_disp = 1.0 - math.exp(-1.55 * ((tau_shear / max(tau_agg_eff, 0.2)) ** 1.45) * ((tau_knead / 3.0) ** 0.35))
     white_spot_pct = max(0.0, (1.0 - I_disp) * (5.0 + 35.0 * f_bh_fines))
 
     return {
@@ -123,4 +200,7 @@ def run_kneader_mechanics(
         "w_post": w_post,
         "pre_p75": passing_fraction_40(w_hot_in, 75.0),
         "post_p75": passing_fraction_40(w_post, 75.0),
+        "batch_cycle_time_min": batch_cycle_time_min,
+        "kneader_throughput_t_h": kneader_throughput_t_h,
+        "dry_mix_lag_after_C": dT_lag_after,
     }

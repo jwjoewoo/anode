@@ -71,16 +71,29 @@ class CoalTarPitchInput:
     T_pitch_spray_C: float = 185.0
     actual_new_pitch_paste_wt_pct: float = 14.5
     rho_pitch_solid_g_cm3: float = 1.30
+    viscosity_mode: Literal["vft_from_sp", "lab_two_point"] = "vft_from_sp"
+    T_visc_1_C: float = 160.0
+    visc_1_mPa_s: float = 1089.0
+    T_visc_2_C: float = 180.0
+    visc_2_mPa_s: float = 311.0
 
     def __post_init__(self) -> None:
         _check_range("softening_point_C", self.softening_point_C, 85.0, 135.0)
         _check_range("QI_wt_pct", self.QI_wt_pct, 1.0, 22.0)
         _check_range("mesophase_QI_wt_pct", self.mesophase_QI_wt_pct, 0.0, self.QI_wt_pct)
         _check_range("TI_wt_pct", self.TI_wt_pct, 15.0, 45.0)
+        if self.TI_wt_pct < self.QI_wt_pct:
+            raise ValueError(f"TI_wt_pct={self.TI_wt_pct} must be >= QI_wt_pct={self.QI_wt_pct}")
         _check_range("coking_value_wt_pct", self.coking_value_wt_pct, 45.0, 68.0)
         _check_range("T_pitch_spray_C", self.T_pitch_spray_C, 145.0, 230.0)
         _check_range("actual_new_pitch_paste_wt_pct", self.actual_new_pitch_paste_wt_pct, 10.0, 20.0)
         _check_range("rho_pitch_solid_g_cm3", self.rho_pitch_solid_g_cm3, 1.22, 1.36)
+        if self.viscosity_mode not in ("vft_from_sp", "lab_two_point"):
+            raise ValueError(f"Unsupported viscosity_mode: {self.viscosity_mode}")
+        if self.T_visc_2_C <= self.T_visc_1_C + 5.0:
+            raise ValueError("T_visc_2_C must be > T_visc_1_C + 5.0")
+        if not (self.visc_1_mPa_s > self.visc_2_mPa_s > 5.0):
+            raise ValueError("Must satisfy visc_1_mPa_s > visc_2_mPa_s > 5.0")
 
 
 @dataclass
@@ -99,29 +112,37 @@ class PreheaterInput:
 
 @dataclass
 class KneaderAndCoolerInput:
-    kneader_type: Literal["twin_shaft_continuous", "intensive_mixer"] = "twin_shaft_continuous"
+    kneader_type: Literal["batch_sigma_kneader", "twin_shaft_continuous", "intensive_mixer"] = "twin_shaft_continuous"
     tau_knead_min: Optional[float] = None
     T_jacket_C: Optional[float] = None
     N_shaft_rpm: float = 34.0
     fill_degree: float = 0.65
     v_rotor_tip_m_s: float = 14.0
+    batch_charge_kg: float = 2500.0
+    t_dry_mix_min: float = 8.0
+    t_wet_knead_min: float = 35.0
+    N_blade_fast_rpm: float = 24.0
     cooling_mode: Literal["water_spray_cooler", "natural_conveyor"] = "water_spray_cooler"
     water_spray_L_per_t_paste: float = 9.5
     exhaust_suction_kPa: float = 0.80
     natural_conveyor_drop_C: float = 14.0
 
     def __post_init__(self) -> None:
-        if self.kneader_type not in ("twin_shaft_continuous", "intensive_mixer"):
+        if self.kneader_type not in ("batch_sigma_kneader", "twin_shaft_continuous", "intensive_mixer"):
             raise ValueError(f"Unsupported kneader_type: {self.kneader_type}")
         if self.cooling_mode not in ("water_spray_cooler", "natural_conveyor"):
             raise ValueError(f"Unsupported cooling_mode: {self.cooling_mode}")
         if self.tau_knead_min is not None:
-            _check_range("tau_knead_min", self.tau_knead_min, 1.0, 25.0)
+            _check_range("tau_knead_min", self.tau_knead_min, 1.0, 90.0)
         if self.T_jacket_C is not None:
             _check_range("T_jacket_C", self.T_jacket_C, 130.0, 230.0)
-        _check_range("N_shaft_rpm", self.N_shaft_rpm, 15.0, 75.0)
+        _check_range("N_shaft_rpm", self.N_shaft_rpm, 10.0, 75.0)
         _check_range("fill_degree", self.fill_degree, 0.30, 0.95)
         _check_range("v_rotor_tip_m_s", self.v_rotor_tip_m_s, 5.0, 28.0)
+        _check_range("batch_charge_kg", self.batch_charge_kg, 500.0, 8000.0)
+        _check_range("t_dry_mix_min", self.t_dry_mix_min, 0.0, 30.0)
+        _check_range("t_wet_knead_min", self.t_wet_knead_min, 10.0, 80.0)
+        _check_range("N_blade_fast_rpm", self.N_blade_fast_rpm, 10.0, 50.0)
 
 
 @dataclass
@@ -154,3 +175,13 @@ class KneadedPasteOutput:
     plasticity_index_pct: float
     baking_bond_anchor_index_pct: float
     risk_flags: List[str] = field(default_factory=list)
+    kneader_type_used: str = "twin_shaft_continuous"
+    beta_resin_wt_pct: float = 21.0
+    pitch_visc_160C_mPa_s: float = 1089.0
+    pitch_visc_180C_mPa_s: float = 311.0
+    pitch_visc_200C_mPa_s: float = 126.0
+    pitch_visc_curve_T_C: List[float] = field(default_factory=list)
+    pitch_visc_curve_mPa_s: List[float] = field(default_factory=list)
+    batch_cycle_time_min: float = 0.0
+    kneader_throughput_t_h: float = 0.0
+    dry_mix_lag_after_C: float = 0.0

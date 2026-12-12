@@ -5,7 +5,12 @@ import numpy as np
 
 from .grid_fallback import build_default_stage04_hot_psd
 from .kneader_mechanics import run_kneader_mechanics
-from .pitch_rheology import clip_val, pitch_viscosity_vft
+from .pitch_rheology import (
+    clip_val,
+    compute_beta_resin,
+    compute_pitch_viscosity_curve,
+    pitch_viscosity_model,
+)
 from .preheater_thermal import solve_preheater_thermal_lag
 from .schemas import (
     CoalTarPitchInput,
@@ -65,24 +70,35 @@ def simulate_preheating_kneading(
     phi_max_lub = float(km["phi_pack_post"]) + 0.115
     phi_rel = clip_val(phi_solid / phi_max_lub, 0.60, 0.988)
 
-    eta_pitch_form = pitch_viscosity_vft(T_form_in, sp_eff, pitch.QI_wt_pct)
+    eta_pitch_form = pitch_viscosity_model(T_form_in, sp_eff, pitch)
     eta_paste_form = (eta_pitch_form * ((1.0 - phi_rel) ** -1.85)) / 1000.0
     tau_yield_form = 0.42 * ((phi_rel / (1.0 - phi_rel)) ** 1.25) * ((eta_pitch_form / 3.0) ** 0.45)
     I_plast = 100.0 / (1.0 + ((tau_yield_form / 23.5) ** 1.35))
 
+    beta_resin = compute_beta_resin(pitch)
+    f_beta_bond = clip_val(1.0 + 0.006 * (beta_resin - 21.0), 0.78, 1.12)
     I_bond_anchor = 100.0 * clip_val(
-        float(km["xi_infil"]) * float(km["I_disp"]) * (pitch.coking_value_wt_pct / 57.0) * (1.0 - 0.8 * float(km["f_coarse_crushed"])),
+        float(km["xi_infil"]) * float(km["I_disp"]) * (pitch.coking_value_wt_pct / 57.0) * f_beta_bond * (1.0 - 0.8 * float(km["f_coarse_crushed"])),
         0.0,
         1.05,
     )
 
+    curve_T, curve_mPa = compute_pitch_viscosity_curve(sp_eff, pitch)
+    visc_160 = pitch_viscosity_model(160.0, sp_eff, pitch) * 1000.0
+    visc_180 = pitch_viscosity_model(180.0, sp_eff, pitch) * 1000.0
+    visc_200 = pitch_viscosity_model(200.0, sp_eff, pitch) * 1000.0
+
     risk_flags: List[str] = []
     if pre_info["dT_core_lag"] > 18.0:
         risk_flags.append("PREHEATER_COLD_CORE_THERMAL_LAG")
-    if float(km["false_free_pitch_L"] if "false_free_pitch_L" in km else km["V_false_free"]) > 0.60:
+    if float(km["V_false_free"]) > 0.60:
         risk_flags.append("FALSE_OVERPITCHING_PORE_STARVATION")
     if float(km["zeta_qi"]) < 0.78:
         risk_flags.append("QI_PORE_THROAT_CAKE_BLOCKING")
+    if beta_resin < 16.0:
+        risk_flags.append("LOW_BETA_RESIN_WEAK_BINDER")
+    if kc.kneader_type == "batch_sigma_kneader" and kc.fill_degree > 0.76:
+        risk_flags.append("BATCH_KNEADER_OVERFILL_DEAD_ZONE")
     if float(km["I_disp"]) * 100.0 < 82.0 or float(km["white_spot_pct"]) > 2.0:
         risk_flags.append("UNDISPERSED_FINES_WHITE_SPOT_DEFECT")
     if float(km["f_coarse_crushed"]) * 100.0 > 8.0:
@@ -125,4 +141,14 @@ def simulate_preheating_kneading(
         plasticity_index_pct=round(I_plast, 1),
         baking_bond_anchor_index_pct=round(I_bond_anchor, 1),
         risk_flags=risk_flags,
+        kneader_type_used=kc.kneader_type,
+        beta_resin_wt_pct=round(beta_resin, 2),
+        pitch_visc_160C_mPa_s=round(visc_160, 1),
+        pitch_visc_180C_mPa_s=round(visc_180, 1),
+        pitch_visc_200C_mPa_s=round(visc_200, 1),
+        pitch_visc_curve_T_C=curve_T,
+        pitch_visc_curve_mPa_s=curve_mPa,
+        batch_cycle_time_min=round(float(km["batch_cycle_time_min"]), 1),
+        kneader_throughput_t_h=round(float(km["kneader_throughput_t_h"]), 2),
+        dry_mix_lag_after_C=round(float(km["dry_mix_lag_after_C"]), 2),
     )

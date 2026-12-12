@@ -3,6 +3,7 @@ import {
   renderQualityRadar,
   renderCalcinerRadialProfile,
   renderPsd40Chart,
+  renderPitchViscosityCurve,
   renderVerticalDensitySaddle,
   renderBakingThermalCurve,
   renderCostWaterfall,
@@ -81,6 +82,13 @@ function updateDynamicSectionVisibility() {
   const isAir = state.config.green_cooling.cooling_mode === "air_cooling";
   document.getElementById("waterCoolingFields").classList.toggle("hidden", isAir);
   document.getElementById("airCoolingFields").classList.toggle("hidden", !isAir);
+
+  const isLabVisc = state.config.pitch.viscosity_mode === "lab_two_point";
+  document.getElementById("labViscosityFields").classList.toggle("hidden", !isLabVisc);
+
+  const isBatchKneader = state.config.kneader_cooler.kneader_type === "batch_sigma_kneader";
+  document.getElementById("batchKneaderFields").classList.toggle("hidden", !isBatchKneader);
+  document.getElementById("contKneaderFields").classList.toggle("hidden", isBatchKneader);
 }
 
 function updateRecipeLabels() {
@@ -107,11 +115,11 @@ function updateRecipeLabels() {
 function syncInputsFromState() {
   document.querySelectorAll("[data-path]").forEach((el) => {
     const val = getByPath(state.config, el.dataset.path);
-    if (val === undefined || val === null) return;
+    if (val === undefined) return;
     if (el.type === "checkbox") {
       el.checked = Boolean(val);
     } else {
-      el.value = val;
+      el.value = val === null ? "" : val;
     }
   });
   document.querySelectorAll("[data-econ]").forEach((el) => {
@@ -159,6 +167,17 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
 
   if (elapsedMs !== undefined && elapsedMs !== null) {
     document.getElementById("simElapsedMs").textContent = elapsedMs.toFixed(1);
+  }
+
+  // Pitch beta-resin & multi-temperature viscosity summary + Batch Kneader cycle
+  const betaNote = document.getElementById("pitchBetaViscNote");
+  betaNote.innerHTML = `β-树脂 (TI-QI): <strong>${s05.beta_resin_wt_pct.toFixed(1)}%</strong> · 黏度 160/180/200°C: <strong>${s05.pitch_visc_160C_mPa_s.toFixed(0)} / ${s05.pitch_visc_180C_mPa_s.toFixed(0)} / ${s05.pitch_visc_200C_mPa_s.toFixed(0)} mPa·s</strong>`;
+  betaNote.classList.toggle("warn", s05.beta_resin_wt_pct < 16.0);
+
+  const bkNote = document.getElementById("batchKneaderThroughputNote");
+  if (s05.kneader_type_used === "batch_sigma_kneader") {
+    bkNote.innerHTML = `单锅周期: <strong>${s05.batch_cycle_time_min.toFixed(1)} min</strong> (干+湿+加排料) · 单锅产能: <strong>${s05.kneader_throughput_t_h.toFixed(2)} t/h</strong> · 填充率 ${(state.config.kneader_cooler.fill_degree * 100).toFixed(0)}%`;
+    bkNote.classList.toggle("warn", state.config.kneader_cooler.fill_degree > 0.76);
   }
 
   // Pitch Advice Box
@@ -298,6 +317,9 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   document.getElementById("psd40Pill").textContent = `紧密度 Φ=${s04.packing_fraction_Phi.toFixed(4)} | 白点 ${s05.white_spot_defect_pct.toFixed(2)}%`;
   renderPsd40Chart(document.getElementById("psd40ChartContainer"), s04, s05);
 
+  document.getElementById("pitchViscPill").textContent = `TI ${state.config.pitch.TI_wt_pct.toFixed(1)}% | QI ${state.config.pitch.QI_wt_pct.toFixed(1)}% | β ${s05.beta_resin_wt_pct.toFixed(1)}%`;
+  renderPitchViscosityCurve(document.getElementById("pitchViscCurveContainer"), s05, state.config.pitch);
+
   document.getElementById("formingProfilePill").textContent = `底 ${s06.density_bottom_g_cm3.toFixed(4)} / 谷 ${s06.density_saddle_min_g_cm3.toFixed(4)} / 顶 ${s06.density_top_g_cm3.toFixed(4)}`;
   renderVerticalDensitySaddle(document.getElementById("saddleChartContainer"), s06);
 
@@ -363,7 +385,7 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
     ["02 磨粉", `${state.config.grinding_op.mill_type === "ball_mill" ? "球磨机" : "立磨VRM"}`, `-75μm ${s02.minus_75um_pct.toFixed(1)}% / 比表 ${Math.round(s02.blaine_ssa_cm2_g)}`, `${eb.elec_grinding_kwh.toFixed(1)} kWh/t`, s02.risk_flags],
     ["03 收尘", `${state.config.baghouse_dosing.dosing_mode}`, `扬尘 ${s03.total_dust_generation_kg_h.toFixed(0)} kg/h / Na ${Math.round(s03.Na_dust_ppm)} ppm`, `沥青冲击 ±${s03.pitch_demand_swing_wt_pct.toFixed(2)}%`, s03.risk_flags],
     ["04 配料", `Φ=${s04.packing_fraction_Phi.toFixed(4)}`, `最佳沥青 ${s04.optimal_new_pitch_paste_wt_pct.toFixed(2)}%`, `过/欠量 ${s04.pitch_excess_wt_pct >= 0 ? "+" : ""}${s04.pitch_excess_wt_pct.toFixed(2)}%`, s04.risk_flags],
-    ["05 混捏", `${state.config.kneader_cooler.kneader_type === "twin_shaft_continuous" ? "双轴" : "强力"}混捏`, `渗透 ${s05.pore_infiltration_efficiency_pct.toFixed(1)}% / 白点 ${s05.white_spot_defect_pct.toFixed(2)}%`, `电耗 ${eb.elec_kneading_kwh.toFixed(1)} kWh/t`, s05.risk_flags],
+    ["05 混捏", s05.kneader_type_used === "batch_sigma_kneader" ? `间歇锅 (干${state.config.kneader_cooler.t_dry_mix_min}+湿${state.config.kneader_cooler.t_wet_knead_min}min)` : (s05.kneader_type_used === "intensive_mixer" ? "强力逆流混捏" : "双轴连续混捏"), `渗透 ${s05.pore_infiltration_efficiency_pct.toFixed(1)}% / 白点 ${s05.white_spot_defect_pct.toFixed(2)}%`, `电耗 ${eb.elec_kneading_kwh.toFixed(1)} kWh/t`, s05.risk_flags],
     ["06 成型", s06.vacuum_enabled ? "抽真空振动" : "常压振动", `GABD ${s06.green_bulk_density_avg_g_cm3.toFixed(4)} / 层裂比 ${s06.lamination_stress_ratio.toFixed(3)}`, `电耗 ${eb.elec_forming_kwh.toFixed(1)} kWh/t`, s06.risk_flags],
     ["07 冷却", s07.cooling_mode === "water_immersion" ? "水槽浸水" : "空气冷却", `入炉水 ${s07.moisture_into_baking_wt_pct.toFixed(3)}% / 釉封 ${s07.surface_glaze_seal_index.toFixed(2)}`, `蠕变 ${s07.total_dimensional_slump_mm.toFixed(2)} mm`, s07.risk_flags],
     ["08 焙烧", `目标 ${state.config.baking_op.T_flue_target_C}°C (${state.config.baking_op.pit_layer_position})`, `EBT ${s08.EBT_C.toFixed(0)}°C / BABD ${s08.babd_g_cm3.toFixed(4)}`, `燃气 ${eb.total_gas_nm3.toFixed(1)} Nm³ / 电 ${eb.elec_baking_kwh.toFixed(1)} kWh`, s08.risk_flags],
@@ -655,6 +677,8 @@ function bindEvents() {
         val = el.checked;
       } else if (el.tagName === "SELECT") {
         val = el.value;
+      } else if (el.value === "" && (path.endsWith(".T_jacket_C") || path.endsWith(".tau_knead_min"))) {
+        val = null;
       } else {
         val = Number(el.value);
         if (Number.isNaN(val)) return;

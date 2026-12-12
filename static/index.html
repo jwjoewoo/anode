@@ -257,20 +257,60 @@
           <div class="tab-pane" id="tab-stage05_07">
             <div class="form-section" id="sec-stage05">
               <div class="section-title-row">
-                <h3>05 沥青特性、预热与混捏冷却</h3>
-                <select data-path="kneader_cooler.kneader_type" class="compact-select" style="width:auto;">
+                <h3>05A 改质煤沥青全项指标与黏温校准</h3>
+                <select id="in_pitch_visc_mode" data-path="pitch.viscosity_mode" class="compact-select" style="width:auto;">
+                  <option value="vft_from_sp">VFT 软化点+QI理论拟合</option>
+                  <option value="lab_two_point">实测两点黏温标定</option>
+                </select>
+              </div>
+              <div id="pitchBetaViscNote" class="note-bar">β-树脂 (TI-QI): --% · 黏度 160/180/200°C: -- / -- / -- mPa·s</div>
+              <div class="grid-3">
+                <label>软化点 SP(°C)<input type="number" step="1" data-path="pitch.softening_point_C" /></label>
+                <label>甲苯不溶物 TI(%)<input type="number" step="0.5" data-path="pitch.TI_wt_pct" /></label>
+                <label>原生 QI(%)<input type="number" step="0.5" data-path="pitch.QI_wt_pct" /></label>
+                <label>中间相 QI(%)<input type="number" step="0.2" data-path="pitch.mesophase_QI_wt_pct" /></label>
+                <label>残炭结焦值(%)<input type="number" step="0.5" data-path="pitch.coking_value_wt_pct" /></label>
+                <label>喷洒油温(°C)<input type="number" step="2" data-path="pitch.T_pitch_spray_C" /></label>
+              </div>
+              <div id="labViscosityFields" class="grid-2 hidden" style="margin-top:8px;">
+                <label>实测点1 温度 T1(°C)<input type="number" step="5" data-path="pitch.T_visc_1_C" /></label>
+                <label>实测点1 黏度 η1(mPa·s)<input type="number" step="20" data-path="pitch.visc_1_mPa_s" /></label>
+                <label>实测点2 温度 T2(°C)<input type="number" step="5" data-path="pitch.T_visc_2_C" /></label>
+                <label>实测点2 黏度 η2(mPa·s)<input type="number" step="10" data-path="pitch.visc_2_mPa_s" /></label>
+              </div>
+
+              <div class="section-title-row" style="margin-top:12px;">
+                <h3>05B 预热、混捏设备与糊料冷却</h3>
+                <select id="in_kneader_type" data-path="kneader_cooler.kneader_type" class="compact-select" style="width:auto;">
+                  <option value="batch_sigma_kneader">中国式间歇式混捏锅 (Σ桨)</option>
                   <option value="twin_shaft_continuous">双轴连续混捏机</option>
                   <option value="intensive_mixer">强力逆流混捏机</option>
                 </select>
               </div>
-              <div class="grid-3">
-                <label>沥青软化点(°C)<input type="number" step="1" data-path="pitch.softening_point_C" /></label>
-                <label>原生 QI(%)<input type="number" step="0.5" data-path="pitch.QI_wt_pct" /></label>
-                <label>结焦值(%)<input type="number" step="0.5" data-path="pitch.coking_value_wt_pct" /></label>
+
+              <div id="batchKneaderFields">
+                <div id="batchKneaderThroughputNote" class="note-bar">单锅周期: -- min · 单台小时产能: -- t/h</div>
+                <div class="grid-3">
+                  <label>单锅投料量(kg)<input type="number" step="100" data-path="kneader_cooler.batch_charge_kg" /></label>
+                  <label>干混时间(min)<input type="number" step="1" data-path="kneader_cooler.t_dry_mix_min" /></label>
+                  <label>湿混时间(min)<input type="number" step="1" data-path="kneader_cooler.t_wet_knead_min" /></label>
+                  <label>快桨转速(rpm)<input type="number" step="1" data-path="kneader_cooler.N_blade_fast_rpm" /></label>
+                  <label>装料填充率(0.3–0.9)<input type="number" step="0.02" data-path="kneader_cooler.fill_degree" /></label>
+                  <label>锅体夹套温(°C)<input type="number" step="2" data-path="kneader_cooler.T_jacket_C" /></label>
+                </div>
+              </div>
+
+              <div id="contKneaderFields" class="grid-3 hidden">
+                <label>连续停留时间(min)<input type="number" step="0.5" data-path="kneader_cooler.tau_knead_min" placeholder="默认按机型" /></label>
+                <label>主轴转速(rpm)<input type="number" step="2" data-path="kneader_cooler.N_shaft_rpm" /></label>
+                <label>强力转子线速(m/s)<input type="number" step="1" data-path="kneader_cooler.v_rotor_tip_m_s" /></label>
+                <label>填充度(0.3–0.95)<input type="number" step="0.02" data-path="kneader_cooler.fill_degree" /></label>
+                <label>夹套温度(°C)<input type="number" step="2" data-path="kneader_cooler.T_jacket_C" placeholder="默认按机型" /></label>
+              </div>
+
+              <div class="grid-3" style="margin-top:8px;">
                 <label>干料预热(°C)<input type="number" step="2" data-path="preheater.T_preheat_meas_C" /></label>
                 <label>预热停留(min)<input type="number" step="1" data-path="preheater.tau_preheat_min" /></label>
-                <label>混捏停留(min)<input type="number" step="1" data-path="kneader_cooler.tau_knead_min" /></label>
-                <label>混捏转子(rpm)<input type="number" step="2" data-path="kneader_cooler.N_shaft_rpm" /></label>
                 <label>糊料冷却方式
                   <select data-path="kneader_cooler.cooling_mode">
                     <option value="water_spray_cooler">喷水闪蒸冷却器</option>
@@ -278,6 +318,7 @@
                   </select>
                 </label>
                 <label>冷却喷水量(L/t)<input type="number" step="0.5" data-path="kneader_cooler.water_spray_L_per_t_paste" /></label>
+                <label>抽风负压(kPa)<input type="number" step="0.05" data-path="kneader_cooler.exhaust_suction_kPa" /></label>
               </div>
             </div>
 
@@ -454,6 +495,14 @@
                 </div>
                 <div id="psd40ChartContainer" class="svg-box"></div>
               </div>
+            </div>
+
+            <div class="card-box" style="margin-top:12px;">
+              <div class="section-title-row">
+                <h3>05 改质煤沥青黏温曲线与 β-树脂流变诊断</h3>
+                <span class="pill" id="pitchViscPill">--</span>
+              </div>
+              <div id="pitchViscCurveContainer" class="svg-box"></div>
             </div>
 
             <div class="split-2" style="margin-top:12px;">
