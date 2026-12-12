@@ -201,7 +201,7 @@ body {
 
 .workspace {
   display: grid;
-  grid-template-columns: 460px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
   align-items: start;
 }
@@ -335,7 +335,7 @@ body {
 
 .chem-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
   gap: 6px;
 }
 .chem-item {
