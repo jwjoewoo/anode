@@ -147,6 +147,8 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
 
   const k = res.kpis;
   const s01 = res.stage01_calciner;
+  const s02 = res.stage02_grinding;
+  const s03 = res.stage03_baghouse;
   const s04 = res.stage04_proportioning;
   const s05 = res.stage05_kneading;
   const s06 = res.stage06_forming;
