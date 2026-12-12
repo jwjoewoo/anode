@@ -90,6 +90,12 @@ class TestWebBridgeAndHTTPAPI(unittest.TestCase):
         self.assertEqual(st_html, 200)
         self.assertIn("预焙阳极全流程机理模拟与成本核算平台", html_bytes.decode("utf-8"))
 
+        st_kb, kb_bytes = get_raw("/kb_data.js")
+        self.assertEqual(st_kb, 200)
+        kb_txt = kb_bytes.decode("utf-8")
+        for idx in range(11):
+            self.assertIn(f"kb-{idx:02d}", kb_txt)
+
         st_h, h_bytes = get_raw("/api/health")
         self.assertEqual(st_h, 200)
         self.assertEqual(json.loads(h_bytes.decode("utf-8"))["status"], "ok")

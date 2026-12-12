@@ -20,6 +20,7 @@
       <div class="mode-switch" id="workbenchModeSwitch">
         <button class="mode-btn active" data-mode="single">单工况全链路机理诊断</button>
         <button class="mode-btn" data-mode="batch">批次波动 &amp; YS/T 285 抽检统计</button>
+        <button class="mode-btn" data-mode="kb">机理模型知识库</button>
       </div>
 
       <div class="preset-group">
@@ -78,7 +79,7 @@
     </section>
 
     <!-- 8-Stage Interactive Mechanistic PFD -->
-    <section class="panel pfd-panel">
+    <section class="panel pfd-panel" id="pfdPanel">
       <div class="panel-header">
         <div>
           <h2>全厂 8 工序机理联动流程图 (PFD)</h2>
@@ -735,6 +736,27 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- MODE C: Mechanistic Model Knowledge Base -->
+    <section class="kb-workspace hidden" id="kbWorkspace">
+      <aside class="panel kb-sidebar">
+        <div class="kb-sidebar-head">
+          <h3>机理模型知识库 (11章)</h3>
+          <input type="text" id="kbSearchInput" class="kb-search" placeholder="搜索机理、公式、参数或风险码..." />
+          <div class="kb-filter-row" id="kbFilterRow">
+            <button class="kb-filter-btn active" data-cat="all">全部</button>
+            <button class="kb-filter-btn" data-cat="overview">总览</button>
+            <button class="kb-filter-btn" data-cat="process">01–08 工序</button>
+            <button class="kb-filter-btn" data-cat="stats_econ">统计与经济</button>
+          </div>
+        </div>
+        <div id="kbNavList" class="kb-nav-list"></div>
+      </aside>
+
+      <article class="panel kb-reader">
+        <div id="kbArticleContainer" class="kb-article"></div>
+      </article>
     </section>
   </main>
 

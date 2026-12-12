@@ -10,6 +10,7 @@ import {
   renderBatchHistogram,
   renderVariancePareto,
 } from "/charts.js";
+import { KB_CHAPTERS } from "/kb_data.js";
 
 const state = {
   presets: {},
@@ -29,6 +30,9 @@ const state = {
   sigmaReport: null,
   lhsReport: null,
   batchEconSummary: null,
+  kbCategory: "all",
+  kbQuery: "",
+  kbActiveId: "kb-00",
   debounceTimer: null,
 };
 
@@ -648,14 +652,199 @@ async function runBatchMode(mode) {
   }
 }
 
+function setWorkbenchMode(mode) {
+  document.querySelectorAll("#workbenchModeSwitch .mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+  const isKb = mode === "kb";
+  document.getElementById("kpiStrip").classList.toggle("hidden", isKb);
+  document.getElementById("pfdPanel").classList.toggle("hidden", isKb);
+  document.getElementById("singleWorkspace").classList.toggle("hidden", mode !== "single");
+  document.getElementById("batchWorkspace").classList.toggle("hidden", mode !== "batch");
+  document.getElementById("kbWorkspace").classList.toggle("hidden", !isKb);
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getFilteredKbChapters() {
+  const q = state.kbQuery.trim().toLowerCase();
+  return KB_CHAPTERS.filter((ch) => {
+    if (state.kbCategory !== "all" && ch.category !== state.kbCategory) return false;
+    if (!q) return true;
+    const hay = [
+      ch.title,
+      ch.module,
+      ch.summary,
+      ...ch.tags,
+      ...ch.equations.map((e) => `${e.name} ${e.formula} ${e.note}`),
+      ...ch.parameters.map((p) => `${p.field} ${p.name} ${p.effect}`),
+      ...ch.outputs.map((o) => `${o.name} ${o.meaning}`),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderKbSidebar() {
+  const list = getFilteredKbChapters();
+  const nav = document.getElementById("kbNavList");
+  if (list.length === 0) {
+    nav.innerHTML = `<div class="empty-chart-box" style="padding:14px;">未找到匹配的模型条目，请尝试调整关键词。</div>`;
+    return;
+  }
+  if (!list.some((c) => c.id === state.kbActiveId)) {
+    state.kbActiveId = list[0].id;
+  }
+  nav.innerHTML = list
+    .map(
+      (ch) => `<button class="kb-nav-item ${ch.id === state.kbActiveId ? "active" : ""}" data-kb-id="${ch.id}">
+        <div class="kb-nav-top">
+          <span class="kb-nav-code">${escapeHtml(ch.code)}</span>
+          <span class="kb-nav-mod">${escapeHtml(ch.module)}</span>
+        </div>
+        <div class="kb-nav-title">${escapeHtml(ch.title)}</div>
+      </button>`
+    )
+    .join("");
+
+  nav.querySelectorAll(".kb-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.kbActiveId = btn.dataset.kbId;
+      renderKbSidebar();
+      renderKbArticle();
+    });
+  });
+}
+
+function renderKbArticle() {
+  const ch = KB_CHAPTERS.find((c) => c.id === state.kbActiveId) || KB_CHAPTERS[0];
+  const container = document.getElementById("kbArticleContainer");
+  const natureCls = (nat) => (nat.includes("守恒") ? "kb-nature-cons" : nat.includes("经验") ? "kb-nature-emp" : "kb-nature-kin");
+
+  const jumpBtn = ch.jumpMode
+    ? `<button id="btnKbJump" class="btn btn-primary">${ch.jumpMode === "batch" ? "跳转到批次波动与抽检工作台" : "跳转到对应调参面板"}</button>`
+    : "";
+
+  container.innerHTML = `
+    <div class="kb-header">
+      <div>
+        <h2>${escapeHtml(ch.title)}</h2>
+        <div class="kb-meta-row">
+          <span class="kb-nav-code">模块 ${escapeHtml(ch.module)}</span>
+          ${ch.tags.map((t) => `<span class="kb-tag">${escapeHtml(t)}</span>`).join("")}
+        </div>
+      </div>
+      ${jumpBtn}
+    </div>
+
+    <div class="kb-summary">${escapeHtml(ch.summary)}</div>
+
+    <div class="kb-flow-strip">
+      <div class="kb-flow-box"><strong>上游输入依赖 (Upstream)</strong>${escapeHtml(ch.upstream)}</div>
+      <div class="kb-flow-box"><strong>下游状态输出 (Downstream)</strong>${escapeHtml(ch.downstream)}</div>
+    </div>
+
+    <h3 class="kb-section-title">核心控制方程与物理/本构关系</h3>
+    ${ch.equations
+      .map(
+        (eq) => `<div class="kb-eq-card">
+        <div class="kb-eq-head">
+          <strong>${escapeHtml(eq.name)}</strong>
+          <span class="kb-nature-badge ${natureCls(eq.nature)}">${escapeHtml(eq.nature)}</span>
+        </div>
+        <pre class="kb-formula">${escapeHtml(eq.formula)}</pre>
+        <div class="kb-eq-note">${escapeHtml(eq.note)}</div>
+      </div>`
+      )
+      .join("")}
+
+    <h3 class="kb-section-title">关键工艺与输入参数词典</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>代码字段</th><th>参数名称</th><th>单位</th><th>合理范围</th><th>工程物理影响</th></tr>
+        </thead>
+        <tbody>
+          ${ch.parameters
+            .map(
+              (p) => `<tr>
+              <td><code>${escapeHtml(p.field)}</code></td>
+              <td><strong>${escapeHtml(p.name)}</strong></td>
+              <td>${escapeHtml(p.unit)}</td>
+              <td>${escapeHtml(p.range)}</td>
+              <td>${escapeHtml(p.effect)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="kb-section-title">关键输出指标与 YS/T 285 判定阈值</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>输出指标</th><th>单位</th><th>参考阈值</th><th>物理意义</th></tr>
+        </thead>
+        <tbody>
+          ${ch.outputs
+            .map(
+              (o) => `<tr>
+              <td><strong>${escapeHtml(o.name)}</strong></td>
+              <td>${escapeHtml(o.unit)}</td>
+              <td>${escapeHtml(o.threshold)}</td>
+              <td>${escapeHtml(o.meaning)}</td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="kb-section-title">现场工程注意事项与常见陷阱</h3>
+    <ul class="kb-pitfall-list">
+      ${ch.pitfalls.map((pf) => `<li>${escapeHtml(pf)}</li>`).join("")}
+    </ul>
+  `;
+
+  const btnEl = document.getElementById("btnKbJump");
+  if (btnEl && ch.jumpMode) {
+    btnEl.addEventListener("click", () => {
+      setWorkbenchMode(ch.jumpMode);
+      if (ch.jumpMode === "single" && ch.jumpTab) {
+        switchTab("paramTabsNav", ch.jumpTab);
+        if (ch.jumpSection) {
+          const sec = document.getElementById(ch.jumpSection);
+          if (sec) sec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+    });
+  }
+}
+
 function bindEvents() {
   // Workbench mode switcher
   document.querySelectorAll("#workbenchModeSwitch .mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setWorkbenchMode(btn.dataset.mode));
+  });
+
+  // Knowledge Base search & category filter
+  document.getElementById("kbSearchInput").addEventListener("input", (e) => {
+    state.kbQuery = e.target.value;
+    renderKbSidebar();
+    renderKbArticle();
+  });
+  document.querySelectorAll("#kbFilterRow .kb-filter-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const m = btn.dataset.mode;
-      document.querySelectorAll("#workbenchModeSwitch .mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
-      document.getElementById("singleWorkspace").classList.toggle("hidden", m !== "single");
-      document.getElementById("batchWorkspace").classList.toggle("hidden", m !== "batch");
+      state.kbCategory = btn.dataset.cat;
+      document.querySelectorAll("#kbFilterRow .kb-filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderKbSidebar();
+      renderKbArticle();
     });
   });
 
@@ -831,6 +1020,8 @@ async function init() {
   renderUncertaintyTable();
   syncInputsFromState();
   bindEvents();
+  renderKbSidebar();
+  renderKbArticle();
   renderAllSingle(data.initial_result, data.initial_economics, null, 0);
 }
 
