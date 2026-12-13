@@ -120,7 +120,7 @@ export const KB_CHAPTERS = [
       { field: "green_coke.S_db_wt_pct / Fe_ppm / Ca_ppm", name: "生焦硫分与微量元素", unit: "% / ppm", range: "S 0.5–6% · Ca/Fe 20–1500", effect: "S 驱动脱硫膨胀与环保成本；Fe 催化脱硫与空气氧化；Ca/Na 催化 CO₂ 反应" },
       { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "2层 1280–1380 · 8层 1000–1150", effect: "顺流炉中2层为挥发分主燃烧最高温区(默认1310°C)，8层为排烟端(默认1100°C)；3–5层高温平台随排料量与挥发分延展" },
       { field: "calciner_op.M_dis_kg_h", name: "单罐排料量 (匹配料罐尺寸 L×W×H)", unit: "kg/h", range: "55–145 (大罐默认 110)", effect: "停留时间与排料量成反比；大料罐 (2.10×0.36×5.50 m) 配 110 kg/h 可热透，超负荷拉罐(>130 kg/h)导致罐心双峰欠烧与排料过热" },
-      { field: "calciner_geom.R_fouling / auto_calibrate_fouling", name: "水套结垢热阻 / 软测量反演", unit: "m²·K/W", range: "0–0.12", effect: "影响冷却段热回收能力、出罐排料温升与余热蒸汽产量" },
+      { field: "calciner_geom.L_pot / W_pot / H_heat", name: "料罐尺寸 L×W×H", unit: "m", range: "2.10×0.36×5.50 m (大罐默认)", effect: "决定单罐容积与焦炭有效停留时间，需与单罐排料量匹配" },
     ],
     outputs: [
       { name: "rho_true_mean_g_cm3", unit: "g/cm³", threshold: "2.05–2.075", meaning: "煅后焦加权平均真密度；偏低意味着欠烧，偏高但 VBD 低可能是硫膨胀" },

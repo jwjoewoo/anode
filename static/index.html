@@ -154,13 +154,9 @@
                       <option value="counter_current">逆流式 (Counter-current)</option>
                     </select>
                   </label>
-                  <label>水套进水温(°C)<input type="number" step="1" data-path="calciner_op.T_cw_in_C" /></label>
-                  <label>水套出水温(°C)<input type="number" step="1" data-path="calciner_op.T_cw_out_C" /></label>
-                  <label>总冷却水量(m³/h)<input type="number" step="5" data-path="calciner_op.Q_cw_m3_h_total" /></label>
-                  <label>手设结垢热阻<input type="number" step="0.002" data-path="calciner_geom.R_fouling" /></label>
                   <label>壁面滑移因子<input type="number" step="0.05" data-path="calciner_geom.wall_slip_factor" /></label>
-                  <label class="inline-check"><input type="checkbox" data-path="calciner_op.auto_calibrate_fouling" />水套反演结垢</label>
                 </div>
+                <p class="hint" style="margin-top:6px;">默认冷却水循环充足、水套无结垢瓶颈，焦炭出罐温度由排料量与罐内换热自然决定。</p>
               </div>
             </div>
 
