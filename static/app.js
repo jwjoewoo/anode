@@ -260,10 +260,10 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   const failedSpecs = state.specs.filter((sp) => checkSpecStatus(sp.key, k[sp.key]) === "fail");
   const badgeEl = document.getElementById("overallGradeBadge");
   if (failedSpecs.length === 0 && nFlags === 0) {
-    badgeEl.textContent = "YS/T 285 全项达标 · 8工序全绿灯";
+    badgeEl.textContent = "熟块指标全达标 · 全流程绿灯";
     badgeEl.className = "overall-badge badge-pass";
   } else if (failedSpecs.length === 0) {
-    badgeEl.textContent = `YS/T 285 达标 · 工艺风险提示 (${nFlags})`;
+    badgeEl.textContent = `熟块指标达标 · 工艺风险提示 (${nFlags})`;
     badgeEl.className = "overall-badge badge-warn";
   } else {
     badgeEl.textContent = `质量超标 (${failedSpecs.length}项) · 风险告警 (${nFlags})`;
@@ -679,7 +679,7 @@ function renderBatchDashboard() {
 
 async function runBatchMode(mode) {
   const isLhs = mode === "lhs_monte_carlo";
-  showBanner(isLhs ? "正在执行整批 LHS 蒙特卡洛与 YS/T 285 虚拟钻芯抽检（约 2–4 秒）..." : "正在执行 Sigma-Point 快速方差归因...", false);
+  showBanner(isLhs ? "正在执行整批 LHS 蒙特卡洛与虚拟钻芯抽检（约 2–4 秒）..." : "正在执行 Sigma-Point 快速方差归因...", false);
 
   const uncs = buildEffectiveUncertainties();
   const svRho = Number(document.getElementById("batch_sv_rho").value) || 0.72;
@@ -901,7 +901,7 @@ function renderKbArticle() {
       </table>
     </div>
 
-    <h3 class="kb-section-title">关键输出指标与 YS/T 285 判定阈值</h3>
+    <h3 class="kb-section-title">关键输出指标与参考判定阈值</h3>
     <div class="table-wrap">
       <table class="data-table">
         <thead>

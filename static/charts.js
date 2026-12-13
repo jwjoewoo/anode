@@ -527,7 +527,7 @@ export function renderBatchHistogram(container, metricStat, specLimit) {
       if (lim !== null && lim !== undefined && lim >= xMin - 0.1 * span && lim <= xMax + 0.1 * span) {
         const lx = Math.max(m.l, Math.min(m.l + pw, sx(lim)));
         svg += `<line x1="${lx.toFixed(1)}" y1="${m.t}" x2="${lx.toFixed(1)}" y2="${m.t + ph}" stroke="#b91c1c" stroke-width="2" />`;
-        svg += `<text x="${lx.toFixed(1)}" y="${m.t - 6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b91c1c">YS/T限值 ${lim}</text>`;
+        svg += `<text x="${lx.toFixed(1)}" y="${m.t - 6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b91c1c">目标限值 ${lim}</text>`;
       }
     });
   }

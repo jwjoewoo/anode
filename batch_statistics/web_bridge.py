@@ -716,7 +716,7 @@ def optimize_mechanistic_pitch(
     rec_pitch = best_cfg.pitch.actual_new_pitch_paste_wt_pct
     msg = (
         f"40级CPM理论最佳需用量 {cpm_opt:.2f}%，全链路寻优推荐新沥青配比 {rec_pitch:.2f}%（"
-        + ("满足全部YS/T 285质量底线，电解综合成本最优）。" if best_feasible else "已取综合惩罚最小折中点，请同时关注上游配料或焙烧风险灯）。")
+        + ("满足全部内控质量目标，电解综合成本最优）。" if best_feasible else "已取综合惩罚最小折中点，请同时关注上游配料或焙烧风险灯）。")
     )
     return {
         "recommended_pitch_pct": round(rec_pitch, 2),

@@ -30,7 +30,7 @@ class CalcinedCokeFeedInput:
     bond_work_index_kWh_t: Optional[float] = None
 
     def __post_init__(self) -> None:
-        _check_range("rho_true_g_cm3", self.rho_true_g_cm3, 1.70, 2.18)
+        _check_range("rho_true_g_cm3", self.rho_true_g_cm3, 1.35, 2.20)
         _check_range("porosity_particle_pct", self.porosity_particle_pct, 6.0, 48.0)
         _check_range("under_calcined_pct", self.under_calcined_pct, 0.0, 95.0)
         _check_range("over_puffed_pct", self.over_puffed_pct, 0.0, 95.0)

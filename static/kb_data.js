@@ -13,11 +13,11 @@ export const KB_CHAPTERS = [
     jumpMode: "single",
     jumpTab: "stage01",
     jumpSection: "sec-stage01",
-    tags: ["全链路", "守恒定律", "缺陷遗传", "YS/T 285"],
+    tags: ["全链路", "守恒定律", "缺陷遗传", "熟块质量"],
     summary:
       "本平台串联从石油焦煅烧到环式炉焙烧的 8 大第一性原理工序（单次全链路求解 < 35 ms），将上游微观结构与缺陷种子无损传递至下游，实现“原料波动 → 过程工艺 → 熟阳极理化指标 → 电解吨铝净耗与成本”的完整闭环。",
     upstream: "生石油焦分析 / 外购煅后焦检斤指标、电解废残极、改质煤沥青、水风电价格基准",
-    downstream: "YS/T 285-2022 全套熟阳极指标、全厂 8 工序红黄灯诊断、吨阳极完全成本与吨铝综合成本",
+    downstream: "全套熟阳极理化指标、全厂各工序红黄灯诊断、吨阳极完全成本与吨铝综合成本",
     equations: [
       {
         name: "1.000 t 合格熟阳极质量守恒闭环",
@@ -579,7 +579,7 @@ export const KB_CHAPTERS = [
     jumpSection: "sec-stage08",
     tags: ["环式炉3P-3F-4C", "15节点导热PDE", "蒸汽/焦油内压", "EBT", "四分量裂纹", "吨铝净耗"],
     summary:
-      "汇集 Stage 01–07 全部状态与缺陷种子，建立火道烟气 → 火道墙（含老龄弯曲）→ 填充料（含粉化衰减）→ 阳极半厚 15 节点隐式非稳态导热与热解反应耦合 PDE，覆盖顶/中/底层料箱空间分异、预热蒸汽剥落、排挥发分焦油内压鼓包、挥发分自燃天然气热平衡以及 YS/T 285 全套成品预测。",
+      "汇集 Stage 01–07 全部状态与缺陷种子，建立火道烟气 → 火道墙（含老龄弯曲）→ 填充料（含粉化衰减）→ 阳极半厚 15 节点隐式非稳态导热与热解反应耦合 PDE，覆盖顶/中/底层料箱空间分异、预热蒸汽剥落、排挥发分焦油内压鼓包、挥发分自燃天然气热平衡以及全套熟块成品指标预测。",
     upstream: "Stage 01–07 的干基 GABD、入炉水分、釉封指数、表面盐分、碳键锚定度、白点、欠烧比例、收缩冲突、层裂比、混合杂质与火道曲线参数",
     downstream: "输出成品 EBT、BABD、真密度、气孔率、透气度、比电阻、抗压/抗折、CO₂/空气残余率及掉渣率、四分量裂纹指数、天然气单耗、焦油逃逸、填充料烧损与吨铝净炭耗",
     equations: [
@@ -646,7 +646,7 @@ export const KB_CHAPTERS = [
     id: "kb-09",
     code: "09",
     category: "stats_econ",
-    title: "09 批次来料波动与 YS/T 285 虚拟钻芯抽检统计",
+    title: "09 批次来料波动与虚拟钻芯抽检统计",
     module: "batch_statistics/distributions.py & stats_engine.py",
     jumpMode: "batch",
     jumpTab: null,
@@ -680,7 +680,7 @@ export const KB_CHAPTERS = [
         note: "比全量蒙特卡洛快 10 倍以上，快速定位是“收尘冲仓”“残极钠波动”还是“生焦水分”主导了成品波动。",
       },
       {
-        name: "YS/T 285 虚拟钻芯抽检与漏判风险 (False-Pass Risk)",
+        name: "虚拟钻芯抽检与漏判风险 (False-Pass Risk)",
         nature: "经验关联",
         formula:
           "叠加化验室测量误差 N(0, σ_lab²)，执行 500 轮随机抽取 n 块判 c 允收试验：\n" +
@@ -694,7 +694,7 @@ export const KB_CHAPTERS = [
       { field: "batch_sv_rho", name: "生焦 S–V 相关性系数 ρ", unit: "-", range: "-0.95–0.95", effect: "高相关会放大高硫与高钒同时出现引发的空气反应性尾部超标" },
     ],
     outputs: [
-      { name: "batch_qualified_yield_pct", unit: "%", threshold: "≥ 95%", meaning: "整批阳极同时满足 8 项 YS/T 285/裂纹底线的真实合格率" },
+      { name: "batch_qualified_yield_pct", unit: "%", threshold: "≥ 95%", meaning: "整批阳极同时满足 8 项内控质量/裂纹底线的真实合格率" },
       { name: "cpk", unit: "-", threshold: "≥ 1.33 (底线 1.0)", meaning: "过程能力指数，同时反映均值裕度与波动方差" },
       { name: "false_pass_risk_pct", unit: "%", threshold: "< 5%", meaning: "在隐藏次品率 >5% 的批中错误放行出厂的概率" },
     ],
@@ -747,7 +747,7 @@ export const KB_CHAPTERS = [
         name: "40 级 CPM + 全链路最佳沥青寻优",
         nature: "经验关联",
         formula:
-          "min_{w_pitch ∈ [opt-0.8, opt+0.8]} [ comprehensive_cost_t_Al + 2500 · ∑ YS/T_285_violations ]",
+          "min_{w_pitch ∈ [opt-0.8, opt+0.8]} [ comprehensive_cost_t_Al + 2500 · ∑ target_violations ]",
         note: "复用 Stage 01–03 缓存，17 步遍历 Stage 04–08（耗时 < 200 ms），寻找兼顾质量全达标与吨铝成本最低的最优沥青配比。",
       },
     ],

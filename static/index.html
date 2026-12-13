@@ -12,14 +12,14 @@
       <div class="brand-badge">ANODE SIM 2.0</div>
       <div>
         <h1>预焙阳极全流程机理模拟与成本核算平台</h1>
-        <p class="subtitle">Phase 2 · 8大第一性原理工序闭环 · 40级CPM三维配料 · 批次来料波动 &amp; YS/T 285 钻芯抽检统计</p>
+        <p class="subtitle">Phase 2 · 8大第一性原理工序闭环 · 40级CPM三维配料 · 批次来料波动 &amp; 钻芯抽检统计</p>
       </div>
     </div>
 
     <div class="toolbar">
       <div class="mode-switch" id="workbenchModeSwitch">
         <button class="mode-btn active" data-mode="single">单工况全链路机理诊断</button>
-        <button class="mode-btn" data-mode="batch">批次波动 &amp; YS/T 285 抽检统计</button>
+        <button class="mode-btn" data-mode="batch">批次波动 &amp; 抽检统计</button>
         <button class="mode-btn" data-mode="kb">机理模型知识库</button>
       </div>
 
@@ -55,7 +55,7 @@
       <div class="kpi-card">
         <div class="kpi-label">比电阻 &amp; 抗压强度</div>
         <div class="kpi-value" id="kpiRes">--</div>
-        <div class="kpi-sub" id="kpiResSub">YS/T 285 ≤ 60 μΩ·m</div>
+        <div class="kpi-sub" id="kpiResSub">内控目标 ≤ 60 μΩ·m</div>
         <div class="kpi-delta" id="kpiResDelta"></div>
       </div>
       <div class="kpi-card">
@@ -510,7 +510,7 @@
           <div class="tab-pane active" id="tab-diag">
             <div class="split-2">
               <div class="card-box">
-                <h3>YS/T 285-2022 综合品质雷达图</h3>
+                <h3>熟块综合品质雷达图</h3>
                 <div id="radarChartContainer" class="svg-box"></div>
               </div>
               <div class="card-box">
@@ -709,12 +709,12 @@
       </div>
     </section>
 
-    <!-- MODE B: Batch Uncertainty & YS/T 285 QC Core-Drilling Sampling -->
+    <!-- MODE B: Batch Uncertainty & QC Core-Drilling Sampling -->
     <section class="workspace hidden" id="batchWorkspace">
       <div class="panel params-panel">
         <div class="tabs-body">
           <div class="form-section">
-            <h3>批次蒙特卡洛与 YS/T 285 钻芯抽检设置</h3>
+            <h3>批次蒙特卡洛与钻芯抽检设置</h3>
             <div class="grid-3">
               <label>整批阳极块数 N<input type="number" id="batch_n_blocks" value="160" min="30" max="400" step="20" /></label>
               <label>随机钻芯数 n<input type="number" id="qc_sample_n" value="12" min="2" max="60" step="1" /></label>
