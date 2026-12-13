@@ -559,6 +559,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     c1 = _use_batch_kneader(FullChainConfig())
     c1.baghouse_dosing.dosing_mode = "loss_in_weight_feeder"
     c1.pitch.actual_new_pitch_paste_wt_pct = 14.95
+    c1.preheater.T_preheat_meas_C = 158.0
     e1 = EconomicConfig()
 
     # 2. Purchased CPC + VRM + Loss-in-weight
@@ -574,9 +575,9 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     c3.green_coke.moisture_wt_pct = 8.5
     c3.green_coke.d_p_mean_mm = 6.2
     c3.green_coke.fines_lt_1mm_pct = 18.0
-    c3.calciner_op.M_dis_kg_h = 93.5
-    c3.calciner_op.T_flue_2_C = 1310.0
-    c3.calciner_op.T_flue_8_C = 1350.0
+    c3.calciner_op.M_dis_kg_h = 80.0
+    c3.calciner_op.T_flue_2_C = 1320.0
+    c3.calciner_op.T_flue_8_C = 1000.0
     c3.calciner_geom.R_fouling = 0.008
     c3.calciner_geom.wall_slip_factor = 0.30
     c3.baghouse_streams.butt_stream_enabled = True

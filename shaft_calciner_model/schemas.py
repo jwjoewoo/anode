@@ -52,12 +52,12 @@ class GreenCokeInput:
 
 @dataclass
 class OperatingInput:
-    T_flue_2_C: float = 1280.0
-    T_flue_8_C: float = 1320.0
+    T_flue_2_C: float = 1320.0
+    T_flue_8_C: float = 1000.0
     T_flue_overrides: Optional[Dict[int, float]] = None
     P_neg_top_Pa: float = 35.0
     P_neg_bot_Pa: float = 155.0
-    M_dis_kg_h: float = 95.0
+    M_dis_kg_h: float = 68.0
     T_feed_C: float = 25.0
     T_cw_in_C: float = 32.0
     T_cw_out_C: Optional[float] = 42.0
@@ -154,3 +154,5 @@ class CalcinedCokeOutput:
     risk_flags: List[str] = field(default_factory=list)
     shot_coke_pct: float = 0.0
     coke_cte_1e6_K: float = 3.75
+    T_peak_core_C: float = 1225.0
+    T_peak_wall_C: float = 1300.0

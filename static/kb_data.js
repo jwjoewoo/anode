@@ -118,8 +118,8 @@ export const KB_CHAPTERS = [
     parameters: [
       { field: "green_coke.shot_coke_pct / purchased_cpc.rho_vbd_g_cm3", name: "弹丸焦含量与煅后焦振实密度 VBD", unit: "% / g/cm³", range: "弹丸焦 0–60% · VBD 0.78–0.94", effect: "VBD 反映颗粒形貌与堆积能力；弹丸焦呈各向同性球状镶嵌结构，显著推高阳极 CTE 并降低抗热震参数 R" },
       { field: "green_coke.S_db_wt_pct / Fe_ppm / Ca_ppm", name: "生焦硫分与微量元素", unit: "% / ppm", range: "S 0.5–6% · Ca/Fe 20–1500", effect: "S 驱动脱硫膨胀与环保成本；Fe 催化脱硫与空气氧化；Ca/Na 催化 CO₂ 反应" },
-      { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "1180–1420", effect: "决定罐内峰值温度、1200°C 恒温段时长与 Lc/RD 发育水平" },
-      { field: "calciner_op.M_dis_kg_h", name: "单罐排料量", unit: "kg/h", range: "55–140", effect: "产量与停留时间成反比；过拉罐导致罐心欠烧与排料过热" },
+      { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "2层 1280–1380 · 8层 950–1100", effect: "顺流炉中2层为挥发分主燃烧最高温区(默认1320°C)，8层为排烟端(默认1000°C)；3–5层高温平台随排料量与挥发分延展" },
+      { field: "calciner_op.M_dis_kg_h", name: "单罐排料量", unit: "kg/h", range: "55–120 (默认 68)", effect: "停留时间与排料量成反比；拉罐过快(>80 kg/h)导致罐心热透不足、真密度双峰欠烧与排料过热" },
       { field: "calciner_geom.R_fouling / auto_calibrate_fouling", name: "水套结垢热阻 / 软测量反演", unit: "m²·K/W", range: "0–0.12", effect: "影响冷却段热回收能力、出罐排料温升与余热蒸汽产量" },
     ],
     outputs: [
@@ -410,13 +410,14 @@ export const KB_CHAPTERS = [
         note: "VFT 含 A、B、T_0 三个自由参数，必须由软化点等黏锚点加两个高温实测黏度点唯一确定，并随混捏老化 ΔSP 平移 T_0。",
       },
       {
-        name: "中国式间歇式混捏锅 (Σ 桨) 分段干/湿混动力学",
+        name: "中国式间歇式混捏锅 (Σ 桨)：干混预热合一 + 湿混动力学",
         nature: "动力学与本构",
         formula:
-          "干混均热与脱湿: dT_lag_after = dT_lag · exp(-t_dry / 6.5)\n" +
+          "干混预热合一（不加沥青先将骨料升温至 150–160°C）: dT_lag_after = dT_lag · exp(-t_dry / 6.5)\n" +
+          "液态沥青入锅温 T_pitch_spray_C（由导热油伴热保温后的液态沥青喷入混捏锅时的温度，通常 175–195°C）\n" +
           "装料过满死角因子: dead_zone = 1 + 3.4·max(fill - 0.72, 0)^1.4 + 1.5·max(0.45 - fill, 0)^1.3\n" +
           "单锅周期 t_cycle = t_dry + t_wet + 7.0 [min]，单锅小时产能 = (charge_kg/1000)·(60 / t_cycle)",
-        note: "干混阶段先消除粗细料温差并预打散部分结团；相比双轴或强力机，间歇 Σ 桨机械冲击弱、二次破碎少 (<1%)，但装料超 76% 会出现严重死角与白点。",
+        note: "在中国间歇式混捏锅工况下，干混与预热是在同一锅内不加沥青先完成的；相比双轴或强力机，间歇 Σ 桨机械冲击弱、二次破碎少 (<1%)，但装料超 76% 会出现严重死角与白点。",
       },
       {
         name: "喷水闪蒸冷却与 Bingham 糊料流变",

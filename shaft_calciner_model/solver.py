@@ -303,6 +303,7 @@ def _solve_single_pot(
         "w4": np.array(w4, dtype=float),
         "T_exit_C": np.array(T, dtype=float) - 273.15,
         "T_heat_exit_C": T_heat_exit_C,
+        "T_peak_C": np.array(T_max_K, dtype=float) - 273.15,
         "Q_cw_W": Q_cw_pred_W,
         "t_soak_core_h": t_soak_1200[0] / 3600.0,
         "skeleton": skeleton,

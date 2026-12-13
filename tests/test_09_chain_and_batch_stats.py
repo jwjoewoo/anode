@@ -33,8 +33,8 @@ class TestFullChainAndBatchStatistics(unittest.TestCase):
         dt_ms = (time.perf_counter() - t0) * 1000.0
         self.assertLess(dt_ms, 150.0, f"Single chain too slow: {dt_ms:.1f} ms")
         self.assertEqual(res_green.coke_source_mode, "green_coke_calcination")
-        self.assertAlmostEqual(res_green.kpis["babd_g_cm3"], 1.556, delta=0.015)
-        self.assertAlmostEqual(res_green.kpis["electrical_resistivity_uOhm_m"], 54.1, delta=3.0)
+        self.assertAlmostEqual(res_green.kpis["babd_g_cm3"], 1.5364, delta=0.015)
+        self.assertAlmostEqual(res_green.kpis["electrical_resistivity_uOhm_m"], 56.4, delta=3.0)
         self.assertGreater(res_green.kpis["co2_reactivity_residue_pct"], 85.0)
         self.assertEqual(res_green.stage05_kneading.kneader_type_used, "batch_sigma_kneader")
 

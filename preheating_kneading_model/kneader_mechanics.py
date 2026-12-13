@@ -65,7 +65,9 @@ def run_kneader_mechanics(
 
         T_mix_init = (100.0 * cp_dry * T_dry_after + m_new_pitch * cp_pitch * pitch.T_pitch_spray_C) / C_tot
         dT_visc = 3.6 * E_mix / cp_paste
-        w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val((pre.tau_preheat_min + 0.6 * t_dry) / 6.0, 0.20, 0.96)))
+        # In Chinese batch sigma kneaders, dry mixing and aggregate preheating are the same
+        # in-pot step (without pitch), so moisture purge depends directly on t_dry_mix_min.
+        w_rem_pre = max(0.0, pre.moisture_dry_mix_wt_pct * (1.0 - clip_val(t_dry / 8.0, 0.20, 0.96)))
         dT_evap = (w_rem_pre / 100.0) * (2260.0 / cp_paste)
         dT_hood_loss = 3.5 * (t_wet / 35.0)
         T_pre_jac = T_mix_init + dT_visc - dT_evap - dT_hood_loss

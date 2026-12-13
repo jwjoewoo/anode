@@ -139,6 +139,9 @@ def build_calciner_output(
 
     T_heat_exit_wall = float(s0["T_heat_exit_C"][-1])
     T_heat_exit_core = float(s0["T_heat_exit_C"][0])
+    T_peak_arr = s0.get("T_peak_C", s0["T_heat_exit_C"])
+    T_peak_wall = float(T_peak_arr[-1])
+    T_peak_core = float(T_peak_arr[0])
     T_dis_mean = float(np.sum(W * T_exit_all))
     Q_cw_kW = float(sum(p * s["Q_cw_W"] for p, s in zip(sample_probs, samples))) / 1000.0
     t_soak_core_h = float(s0["t_soak_core_h"])
@@ -213,4 +216,6 @@ def build_calciner_output(
         risk_flags=risk_flags,
         shot_coke_pct=round(coke.shot_coke_pct, 2),
         coke_cte_1e6_K=round(coke_cte, 3),
+        T_peak_core_C=round(T_peak_core, 2),
+        T_peak_wall_C=round(T_peak_wall, 2),
     )

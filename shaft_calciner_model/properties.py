@@ -36,17 +36,40 @@ def reconstruct_flue_profile(
     tf_c: List[float] = []
 
     if geom.flow_mode == "co_current":
+        pull_ratio = op.M_dis_kg_h / 68.0
         for j in range(1, n_flues + 1):
             if j == 1:
-                t_c = op.T_flue_2_C - clip_val(75.0 + 35.0 * gamma_p - 2.5 * (vm - 10.5), 35.0, 140.0)
+                t_c = op.T_flue_2_C - clip_val(
+                    85.0 + 18.0 * gamma_p - 2.5 * (vm - 10.5) + 12.0 * (pull_ratio - 1.0),
+                    40.0,
+                    150.0,
+                )
             else:
                 sj = (j - 2) / max(n_flues - 2, 1)
-                B = clip_val(26.0 + 6.5 * (vm - 10.0) - 22.0 * (gamma_p - 1.0), -15.0, 60.0)
-                t_c = (
-                    op.T_flue_2_C
-                    + (op.T_flue_8_C - op.T_flue_2_C) * (sj ** (0.85 + 0.25 * gamma_p))
-                    + 2.6 * B * sj * ((1.0 - sj) ** 1.4)
-                )
+                if op.T_flue_2_C >= op.T_flue_8_C:
+                    # Chinese co-current shaft calciner: Layer 2 is peak combustion zone (~1320 C),
+                    # volatiles sustain a high-T plateau through layers 2-5 (modulated by M_dis & VM),
+                    # then flue gas cools toward exhaust at Layer 8 (~1000 C).
+                    p_exp = clip_val(
+                        3.10 + 0.30 * (gamma_p - 1.0) + 0.04 * (vm - 10.5) + 0.25 * (pull_ratio - 1.0),
+                        1.8,
+                        3.8,
+                    )
+                    frac_cool = sj ** p_exp
+                    plateau_boost = (
+                        clip_val(18.0 + 3.0 * (vm - 10.5) + 8.0 * (pull_ratio - 1.0), 0.0, 40.0)
+                        * sj
+                        * ((1.0 - sj) ** 1.3)
+                        * 4.5
+                    )
+                    t_c = op.T_flue_2_C - (op.T_flue_2_C - op.T_flue_8_C) * frac_cool + plateau_boost
+                else:
+                    B = clip_val(26.0 + 6.5 * (vm - 10.0) - 22.0 * (gamma_p - 1.0), -15.0, 60.0)
+                    t_c = (
+                        op.T_flue_2_C
+                        + (op.T_flue_8_C - op.T_flue_2_C) * (sj ** (0.85 + 0.25 * gamma_p))
+                        + 2.6 * B * sj * ((1.0 - sj) ** 1.4)
+                    )
             tf_c.append(t_c)
     else:
         B = clip_val(24.0 + 5.0 * (vm - 10.0), 0.0, 50.0)

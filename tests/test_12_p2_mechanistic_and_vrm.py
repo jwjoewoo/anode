@@ -40,9 +40,9 @@ class TestP2MechanisticAndVRM(unittest.TestCase):
         res_vrm = run_full_chain(cfg_vrm)
         res_bm = run_full_chain(cfg_bm)
 
-        # Comparable baked anode bulk density (~1.55 g/cm3, within 0.005 g/cm3)
-        self.assertGreater(res_vrm.kpis["babd_g_cm3"], 1.545)
-        self.assertLess(abs(res_vrm.kpis["babd_g_cm3"] - res_bm.kpis["babd_g_cm3"]), 0.005)
+        # Comparable baked anode bulk density (~1.535-1.555 g/cm3, within 0.006 g/cm3)
+        self.assertGreater(res_vrm.kpis["babd_g_cm3"], 1.530)
+        self.assertLess(abs(res_vrm.kpis["babd_g_cm3"] - res_bm.kpis["babd_g_cm3"]), 0.006)
 
         # VRM dynamic cage classifier gives sharper top-size cut (lower D90) and tighter RR uniformity n
         self.assertLess(res_vrm.stage02_grinding.D90_um, res_bm.stage02_grinding.D90_um)

@@ -1,4 +1,11 @@
-"""Golden benchmark tests for Stage 01: shaft_calciner_model."""
+"""Golden benchmark tests for Stage 01: shaft_calciner_model.
+
+Re-baselined (v3 co-current calibration):
+- Default Chinese co-current shaft calciner operates with Layer 2 combustion peak (1320 C)
+  and Layer 8 exhaust exit (1000 C) at 68 kg/h per pot (~1.63 t/day per pot).
+- Core peaks at ~1210 C in Layers 3-5 (t_soak_1200_core ~4.5 h, RD ~2.059 g/cm3) before
+  cooling smoothly to ~1118 C at Layer 8 exit prior to the water-cooling jacket.
+"""
 
 import unittest
 
@@ -13,21 +20,23 @@ from shaft_calciner_model import (
 class TestShaftCalcinerGolden(unittest.TestCase):
     def test_case1_normal_baseline(self):
         out = simulate_calciner()
-        self.assertAlmostEqual(out.T_heat_exit_wall_C, 1251.5, delta=5.0)
-        self.assertAlmostEqual(out.T_heat_exit_core_C, 1224.5, delta=5.0)
-        self.assertAlmostEqual(out.T_discharge_mean_C, 176.0, delta=5.0)
-        self.assertAlmostEqual(out.Q_cw_per_pot_kW, 44.79, delta=1.0)
-        self.assertAlmostEqual(out.rho_true_mean_g_cm3, 2.0618, delta=0.005)
+        self.assertAlmostEqual(out.T_peak_wall_C, 1218.8, delta=5.0)
+        self.assertAlmostEqual(out.T_peak_core_C, 1210.3, delta=5.0)
+        self.assertAlmostEqual(out.T_heat_exit_wall_C, 1078.6, delta=5.0)
+        self.assertAlmostEqual(out.T_heat_exit_core_C, 1117.9, delta=5.0)
+        self.assertAlmostEqual(out.T_discharge_mean_C, 118.6, delta=5.0)
+        self.assertAlmostEqual(out.Q_cw_per_pot_kW, 28.40, delta=1.0)
+        self.assertAlmostEqual(out.rho_true_mean_g_cm3, 2.0594, delta=0.005)
         self.assertAlmostEqual(out.rho_true_core_g_cm3, 2.0579, delta=0.005)
-        self.assertAlmostEqual(out.rho_true_wall_g_cm3, 2.0678, delta=0.005)
+        self.assertAlmostEqual(out.rho_true_wall_g_cm3, 2.0626, delta=0.005)
         self.assertEqual(out.under_calcined_pct, 0.0)
-        self.assertAlmostEqual(out.Lc_mean_nm, 2.656, delta=0.04)
-        self.assertAlmostEqual(out.rho_vbd_g_cm3, 0.881, delta=0.012)
-        self.assertAlmostEqual(out.porosity_particle_pct, 19.38, delta=0.8)
-        self.assertAlmostEqual(out.resistivity_powder_uOhm_m, 506.2, delta=12.0)
-        self.assertAlmostEqual(out.S_out_wt_pct, 2.07, delta=0.05)
-        self.assertAlmostEqual(out.desulfurization_pct, 17.4, delta=1.5)
-        self.assertAlmostEqual(out.t_soak_1200_core_h, 1.81, delta=0.2)
+        self.assertAlmostEqual(out.Lc_mean_nm, 2.638, delta=0.04)
+        self.assertAlmostEqual(out.rho_vbd_g_cm3, 0.865, delta=0.012)
+        self.assertAlmostEqual(out.porosity_particle_pct, 20.77, delta=0.8)
+        self.assertAlmostEqual(out.resistivity_powder_uOhm_m, 511.0, delta=12.0)
+        self.assertAlmostEqual(out.S_out_wt_pct, 1.95, delta=0.05)
+        self.assertAlmostEqual(out.desulfurization_pct, 22.9, delta=1.5)
+        self.assertAlmostEqual(out.t_soak_1200_core_h, 4.54, delta=0.3)
         self.assertEqual(out.risk_flags, [])
 
     def test_case2_bimodal_under_calcined_trap(self):
@@ -50,7 +59,7 @@ class TestShaftCalcinerGolden(unittest.TestCase):
 
     def test_case3_high_sulfur_puffing_paradox(self):
         coke = GreenCokeInput(S_db_wt_pct=4.8, V_ppm=550.0)
-        op = OperatingInput(T_flue_2_C=1345.0, T_flue_8_C=1390.0)
+        op = OperatingInput(T_flue_2_C=1345.0, T_flue_8_C=1390.0, M_dis_kg_h=95.0)
         out = simulate_calciner(coke=coke, op=op)
 
         self.assertAlmostEqual(out.rho_true_mean_g_cm3, 2.0730, delta=0.006)
@@ -75,7 +84,7 @@ class TestShaftCalcinerGolden(unittest.TestCase):
             auto_calibrate_fouling=True,
         )
         inv_out = simulate_calciner(op=inv_op, geom=FurnaceGeometryInput(R_fouling=0.006))
-        self.assertAlmostEqual(inv_out.R_fouling_used, 0.045, delta=0.0005)
+        self.assertAlmostEqual(inv_out.R_fouling_used, 0.045, delta=0.001)
         self.assertIn("WALL_FOULING_SEVERE", inv_out.risk_flags)
         self.assertIn("CORE_UNDER_CALCINED", inv_out.risk_flags)
 

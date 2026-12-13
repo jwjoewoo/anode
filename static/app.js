@@ -387,9 +387,10 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
 
   // Tab 2: Profiles
   const isPurchased = res.coke_source_mode === "purchased_cpc";
+  const tCoreShow = s01.T_peak_core_C !== undefined ? s01.T_peak_core_C : s01.T_heat_exit_core_C;
   document.getElementById("calcinerProfilePill").textContent = isPurchased
     ? "外购跳过"
-    : `罐心 ${s01.T_heat_exit_core_C.toFixed(0)}°C | 欠烧 ${s01.under_calcined_pct.toFixed(1)}%`;
+    : `罐心峰值 ${tCoreShow.toFixed(0)}°C | 欠烧 ${s01.under_calcined_pct.toFixed(1)}%`;
   renderCalcinerRadialProfile(document.getElementById("calcinerRadialContainer"), s01, isPurchased);
 
   document.getElementById("psd40Pill").textContent = `紧密度 Φ=${s04.packing_fraction_Phi.toFixed(4)} | 白点 ${s05.white_spot_defect_pct.toFixed(2)}%`;
