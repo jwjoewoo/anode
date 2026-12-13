@@ -69,8 +69,6 @@ class TestWebBridgeAndHTTPAPI(unittest.TestCase):
 
     def test_mechanistic_pitch_optimizer(self):
         cfg = full_chain_config_from_dict(MECHANISTIC_PRESETS["standard_healthy"]["config"])
-        # Ball-mill variant passes all spec limits nominally, so the optimizer must find a feasible point
-        cfg.grinding_op.mill_type = "ball_mill"
         t0 = time.perf_counter()
         opt = optimize_mechanistic_pitch(cfg, EconomicConfig())
         elapsed_ms = (time.perf_counter() - t0) * 1000.0

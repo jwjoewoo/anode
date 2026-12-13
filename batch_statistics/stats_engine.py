@@ -127,10 +127,20 @@ def _compute_cpk(mean: float, std: float, spec: YS285SpecLimit) -> Optional[floa
     return round(min(cands), 3) if cands else None
 
 
-def _freeze_separator(cfg: FullChainConfig, nominal_res: FullChainResult) -> None:
-    """Within one production batch the separator speed is held constant: fineness fluctuates with feed."""
+def _freeze_separator(cfg: FullChainConfig, nominal_res: FullChainResult, base_feed_t_h: float = 6.5) -> None:
+    """Apply intra-batch classifier control mode:
+    - Ball mill: large holdup + manual/open-loop separator rpm -> fineness drifts with feed rate & HGI.
+    - VRM (立磨): small table holdup + VFD dynamic rotor-cage closed-loop trim -> compensates ~70% of feed drift,
+      yielding tighter fineness and density uniformity across the batch.
+    """
+    nom_rpm = float(nominal_res.stage02_grinding.N_sep_rpm_used)
     cfg.grinding_op.auto_tune_separator_rpm = False
-    cfg.grinding_op.N_sep_rpm = float(nominal_res.stage02_grinding.N_sep_rpm_used)
+    if cfg.grinding_op.mill_type == "vertical_roller_mill":
+        feed_ratio = max(cfg.grinding_op.M_feed_t_h, 0.5) / max(base_feed_t_h, 0.5)
+        rpm_trim = nom_rpm * (feed_ratio ** 1.55)
+        cfg.grinding_op.N_sep_rpm = min(max(rpm_trim, 100.0), 1400.0)
+    else:
+        cfg.grinding_op.N_sep_rpm = nom_rpm
 
 
 def _run_sigma_point(
@@ -166,7 +176,6 @@ def _run_sigma_point(
         for sign in (-1.0, 1.0):
             c = deepcopy(base_cfg)
             c.calciner_solver = fast_solver
-            _freeze_separator(c, nominal_res)
             if u.param_path == "dynamic_baghouse_flushing":
                 c.baghouse_instant_pct = r_min if sign < 0 else r_max
             elif u.param_path == "pit_layer_stratification":
@@ -175,6 +184,7 @@ def _run_sigma_point(
                 cur_val = float(get_by_dotpath(base_cfg, u.param_path))
                 cand_val = min(max(cur_val + sign * h * u.std, u.min_val), u.max_val)
                 set_by_dotpath(c, u.param_path, cand_val)
+            _freeze_separator(c, nominal_res, base_cfg.grinding_op.M_feed_t_h)
             r = run_full_chain(c, stage_cache=stage_cache)
             pts_res.append(r)
             pts_weights.append(w_i)
@@ -270,7 +280,7 @@ def simulate_batch_statistics(
     fast_solver = SolverConfig(Nx=17, Nz_heat=120, Nz_cool=50)
     for c in configs:
         c.calciner_solver = fast_solver
-        _freeze_separator(c, nominal_res)
+        _freeze_separator(c, nominal_res, base_cfg.grinding_op.M_feed_t_h)
     stage_cache: Dict[object, object] = {}
     results = [run_full_chain(c, stage_cache=stage_cache) for c in configs]
 

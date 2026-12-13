@@ -36,7 +36,11 @@ def simulate_vibro_forming(
 
     V_green_bar = 0.1 * float(np.sum(0.5 * (V_green[:-1] + V_green[1:])))
     rho_green_avg = M_paste_tot / V_green_bar
+    # Total porosity uses true solid density; inter-particle porosity uses apparent particle envelope + external binder
     green_porosity_pct = 100.0 * max(0.0, 1.0 - V_true_paste_min / V_green_bar)
+    V_apparent_inter = float(reb["V_env_tot"]) + float(reb["V_pitch_ext"])
+    green_inter_porosity_pct = 100.0 * max(0.0, 1.0 - V_apparent_inter / V_green_bar)
+    green_intra_porosity_pct = max(0.0, green_porosity_pct - green_inter_porosity_pct)
 
     L, W, H = mold.length_mm, mold.width_mm, mold.target_height_mm
     V_block_net_m3 = (
@@ -120,4 +124,6 @@ def simulate_vibro_forming(
         T_core_after_cool_C=round(T_core_out, 1),
         T_bulk_avg_after_cool_C=round(T_bulk_out, 1),
         risk_flags=risk_flags,
+        green_interparticle_porosity_pct=round(green_inter_porosity_pct, 2),
+        green_intraparticle_porosity_pct=round(green_intra_porosity_pct, 2),
     )

@@ -107,6 +107,7 @@ def _solve_circuit_for_rpm(
         "M_tot_in": M_tot_in,
         "mech": mech,
         "d50_sep": d50_sep,
+        "f_feed": f_feed,
     }
 
 

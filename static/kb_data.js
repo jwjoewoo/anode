@@ -106,12 +106,12 @@ export const KB_CHAPTERS = [
         note: "开启 auto_calibrate_fouling 后，当水套温差偏低且排料温度异常升高时自动识别水垢堵塞。",
       },
       {
-        name: "双峰欠烧陷阱与多罐 CV 离散",
+        name: "Fischbach 最高处理温度 (HTT) 主控微晶与真密度发育",
         nature: "经验关联",
         formula:
-          "对单罐 25 节点叠加多罐排料偏差 (pot_flow_cv) 加权积分：\n" +
-          "若罐心停留不足 (t_soak_1200_core = 0 h) 而壁面过烧，导致 ρ_true_std > 0.025 g/cm³，触发 BIMODAL_SHRINKAGE_TRAP。",
-        note: "平均真密度看似合格 (2.03+)，但其中混杂 30~40% 欠烧罐心焦，在焙烧炉内产生不可逆二次后收缩微裂纹。",
+          "T_HTT,eff = T_peak + 15.0 · ln((0.15 + τ_eff,1200 / 1800) / 1.15)\n" +
+          "Lc = 1.22 + oti_lc / (1 + exp(-(T_HTT,eff - 1169) / 105))",
+        note: "石油焦真密度与 Lc 以最高处理温度 T_peak 为主控变量，高温停留时间 τ 仅产生对数级次要修正；若过拉罐导致罐心峰值温度与停留时间双不足 (ρ_true_std > 0.025)，触发 BIMODAL_SHRINKAGE_TRAP。",
       },
     ],
     parameters: [
@@ -211,25 +211,33 @@ export const KB_CHAPTERS = [
     jumpSection: "sec-stage02",
     tags: ["球磨机", "立磨VRM", "28级PBM", "铁磨损污染", "选择性破碎"],
     summary:
-      "在 28 级对数粒径网格上建立闭路粉磨系统（3 串联全混釜磨机 + Plitt 高效选粉机回粉循环），对比球磨机（冲击+研磨，宽分布、高球磨电耗、钢球铁磨损）与立磨 VRM（料床高压挤压，窄分布、多棱角、低超细粉、低电耗），并显式追踪正常焦、欠烧韧性焦、高硫脆性焦三族群选择性富集。",
-    upstream: "Stage 01 输出的真密度、颗粒气孔率、欠烧比例、爆米花比例、微量元素 Fe/S/Ash；给料粒度取自 01b 筛分细仓 c（d50、RR 指数、<0.075 mm 占比）。平台默认磨粉设备为立磨，单工况默认按目标 -75 μm 自动反算选粉机转速；批次波动模式下选粉机转速固定在额定工况值，细度随来料波动",
-    downstream: "向 Stage 03/04 输出 28 级细粉粒度分布、-75μm/-45μm/-10μm 比例、Blaine 比表面积、球形度 ψ、电耗 kWh/t 及钢球磨损新增 Fe_ppm",
+      "在 28 级对数粒径网格上建立闭路粉磨系统（多级串联全混釜 + 动态/静态选粉回粉循环），对比立磨 VRM（默认设备：多循环料床挤压与颗粒间剪切磨蚀 + 变频转子笼动选粉机，与球磨具有相当的颗粒圆度与堆积体密，且粗尾切割更干净、批次细度更均匀、低电耗、极低铁污染）与球磨机（钢球冲击研磨，电耗与铁磨损较高），严格分离几何外比表面积与 Blaine 比表面积，并采用 Bond 功指数定律核算比能耗。",
+    upstream: "Stage 01 输出的真密度、颗粒气孔率、欠烧比例、爆米花比例、微量元素 Fe/S/Ash；给料粒度取自 01b 筛分细仓 c（d50、RR 指数、<0.075 mm 占比）。平台默认磨粉设备为立磨，单工况默认按目标 -75 μm 自动反算选粉机转速；批次波动下立磨变频动选粉机对给料波动具有在线稳细度补偿优势",
+    downstream: "向 Stage 03/04 输出 28 级细粉粒度分布、-75μm/-45μm/-10μm 比例、几何外比表与 Blaine 比表面积、球形度 ψ、Bond 比电耗 kWh/t 及钢球磨损新增 Fe_ppm",
     equations: [
       {
         name: "三族群稳态闭路 PBM 线性矩阵求解",
         nature: "守恒定律",
         formula:
           "每级全混釜 (I + (τ/n)·S_p - (τ/n)·B_p·S_p)·w_out = w_in\n" +
-          "闭路回粉循环满足 f_feed + C_load · r_coarse = m_in, 选粉逃逸率 c_i = exp(-0.693·(d_i / d50_sep)^m)",
-        note: "严格守恒质量流，支持通过 24 步二分法反算满足目标 -75μm 细度所需的选粉机转速 N_sep_rpm。",
+          "闭路回粉循环满足 f_feed + C_load · r_coarse = m_in, 选粉分级曲线 κ_VRM = 3.05 > κ_BM = 2.10",
+        note: "严格守恒质量流，通过分级扫描 + Illinois 割线法快速反算满足目标 -75μm 细度所需的选粉机转速 N_sep_rpm。",
       },
       {
-        name: "球磨机 vs. 立磨 VRM 破碎核与铁磨损",
+        name: "立磨 VRM 多循环料床剪切磨蚀 vs. 球磨机对比",
         nature: "动力学与本构",
         formula:
-          "球磨机: S_i ∝ P_shaft / M_holdup, b_ij 磨剥比重 w_att ~ 0.32（产生约 16–18% <10μm 超细粉），铁磨损 ΔFe ~ 30–45 ppm\n" +
-          "立磨 VRM: 冲击/料床挤压 w_att ~ 0.08（<10μm 仅 6–7%，但颗粒棱角尖锐 ψ≈0.66），电耗低约 35%，铁磨损仅 ~3 ppm",
-        note: "立磨虽显著节电且少铁污染，但窄粒级低球形度导致堆密度空隙偏大，需提高混捏与成型激振补偿。",
+          "立磨 VRM: 多循环料床挤压+颗粒间剪切 w_att ~ 0.28（球形度 ψ≈0.777，堆积体密与球磨相当），动态笼式选粉切割更陡（D90 更小、无粗颗粒跑粗，批次均匀性更优），铁磨损仅 ~3 ppm\n" +
+          "球磨机: 钢球冲击+研磨 w_att ~ 0.32（ψ≈0.778，超细与粗尾略宽），铁磨损 ΔFe ~ 30–45 ppm",
+        note: "修正了早期把立磨当成单次脆性劈裂的偏差；仅当挡料圈过低导致料床坍塌 (h_bed < 16 mm) 时立磨颗粒圆度才会劣化并触发料床振动告警。",
+      },
+      {
+        name: "Bond 功指数粉碎能耗定律与几何/Blaine 比表分离",
+        nature: "经验关联",
+        formula:
+          "W_Bond = 10 · W_i · (1/√P_80 - 1/√F_80)，W_i 优先取实测，无实测时由 HGI 换算 W_i = 515 / HGI^0.82 并标注\n" +
+          "S_geom = ∑ w_i · 6e4 / (ψ·ρ_true·d_i)，  S_Blaine = k_rough · S_geom（沥青液膜需求仅与 Blaine 关联）",
+        note: "球磨轴功率含钢球荷载提升基值 + Bond 粉碎功；立磨无钢球空载提升损耗，总比电耗较球磨低约 35%。",
       },
       {
         name: "选择性粉碎与高硫焦/欠烧焦分离偏析",
@@ -253,7 +261,7 @@ export const KB_CHAPTERS = [
       { name: "puffed_in_ultrafines_lt10um_pct", unit: "%", threshold: "< 15%", meaning: "高硫焦在 <10μm 基质粉中的选择性富集度" },
     ],
     pitfalls: [
-      "单纯比较球磨与立磨的电耗是不够的：相同 -75μm (65%) 下，立磨细粉几乎不含 <10μm 填充极细粉且颗粒尖锐，会导致后续堆积紧密度 Φ 略微下降、糊料变干发僵。",
+      "立磨正常运行时料床剪切磨蚀充分，成品阳极体密与球磨相当且粒度分布更均匀；但需避免挡料圈磨损过低或喷口环风速失衡引起料床变薄振动。",
     ],
   },
   {
@@ -335,13 +343,13 @@ export const KB_CHAPTERS = [
         note: "显式刻画松动效应 a_ij (大颗粒被细粉撑开) 与边壁效应 b_ij，以及颗粒球形度 ψ 对单粒级固有堆积密实度 β_i 的修正。",
       },
       {
-        name: "三维体积闭合最佳新沥青需用量",
+        name: "三维体积闭合最佳新沥青需用量（液膜仅与 Blaine 关联）",
         nature: "守恒定律",
         formula:
+          "V_surface_film = 1.72e-4 · A_Blaine_tot  （A_geom 与 A_Blaine 严格分开定义）\n" +
           "V_pitch_opt = V_pore_infil + V_void_fill + V_surface_film\n" +
-          "m_new_pitch_opt = V_pitch_opt · ρ_pitch - m_remelted_old_pitch\n" +
-          "pitch_excess = w_new_actual - optimal_new_pitch_paste_wt_pct",
-        note: "生碎预含的旧沥青按 remelt_efficiency (70%) 有效回熔，直接抵扣部分新沥青需求；若配方生碎突然飙升却不调低新沥青，瞬间触发严重过沥青流淌风险。",
+          "m_new_pitch_opt = V_pitch_opt · ρ_pitch - m_remelted_old_pitch",
+        note: "几何外比表面积不含颗粒表面粗糙度因子，沥青包覆液膜体积严格绑定 Blaine 透气比表面积；生碎旧沥青按 70% 回熔效率抵扣新沥青需求。",
       },
       {
         name: "焙烧热胀冷缩冲突指数",
@@ -392,12 +400,12 @@ export const KB_CHAPTERS = [
         note: "β-树脂（TI-QI）越充足，沥青在焦粒表面铺展渗入能力与焙烧粘结焦强度越高；但过高的原生 QI 与中间相会在微孔喉口架桥堵孔，使渗入率暴跌。",
       },
       {
-        name: "改质煤沥青 VFT 与两点实测黏温反演",
+        name: "煤沥青三点 VFT 黏温方程与单点估算标注",
         nature: "动力学与本构",
         formula:
-          "理论 VFT: η(T) = 5.2e-4 · exp(780 / (T - (SP_eff - 52))) · (1 + 0.025·max(QI - 8.5, 0))\n" +
-          "两点标定: 由化验室实测 (T1, η1) 与 (T2, η2) 线性反演 ln(A) 与 B，并随混捏老化 ΔSP 同步平移 T0_eff",
-        note: "输出 140–210°C 完整黏温曲线；喉口渗透温度 T_throat 下最佳渗入黏度窗口约为 100–350 mPa·s。",
+          "三点标定 VFT: ln η(T) = ln A + B / (T - T_0)，由软化点等黏基准 (T_SP, η_SP≈1000 Pa·s) + 两个实测温度黏度 (T_1, η_1)、(T_2, η_2) 闭式解出 (A, B, T_0)\n" +
+          "仅软化点输入: η(T) = 5.2e-4 · exp(780 / (T - (SP_eff - 52))) · f(QI)，界面显式标注“估算”",
+        note: "VFT 含 A、B、T_0 三个自由参数，必须由软化点等黏锚点加两个高温实测黏度点唯一确定，并随混捏老化 ΔSP 平移 T_0。",
       },
       {
         name: "中国式间歇式混捏锅 (Σ 桨) 分段干/湿混动力学",
@@ -467,12 +475,12 @@ export const KB_CHAPTERS = [
         note: "无抽真空或重锤过早压死表层排气通道（C_seal 下降），内部气泡在主振后绝热膨胀推开层理；I_lamination ≥ 1.0 发生水平层裂。",
       },
       {
-        name: "模腔抽真空有效压力与密封漏风降效",
+        name: "模腔抽真空有效压力与双孔隙率守恒拆分",
         nature: "守恒定律",
         formula:
-          "P_cavity = P_vac_target + leak_frac · (P_atm - P_vac_target)  (当 vacuum_enabled=True)\n" +
-          "P_cavity = P_atm = 101.325 kPa  (当 vacuum_enabled=False)",
-        note: "若密封圈老化漏风 (leak_frac=0.45)，名义抽真空实则降效为“假真空”。",
+          "总孔隙率（真密度基准）: ε_total = 1 - (M_skel/ρ_true + V_pitch_tot) / V_green\n" +
+          "颗粒间孔隙率（颗粒表观密度基准）: ε_inter = 1 - (V_env_tot + V_pitch_ext) / V_green",
+        note: "同时输出总孔隙率与颗粒间孔隙率，二者之差即为焦粒内部闭孔及未渗入微孔体积分数。",
       },
     ],
     parameters: [
@@ -532,12 +540,13 @@ export const KB_CHAPTERS = [
         note: "过沥青块表面析出自由油膜，骤入冷水立即凝结为致密不透气釉皮——水进不去，但入焙烧炉 250–550°C 时内部焦油蒸汽也出不来，导致内压爆裂！",
       },
       {
-        name: "第一定律焓值上限约束的库区余热自干",
-        nature: "守恒定律",
+        name: "第一定律焓值上限约束自干与玻璃化温度以下热应力",
+        nature: "动力学与本构",
         formula:
-          "w_evap_cap = 100 · (0.38 · c_p · max(0, T_bulk_exit - T_mob)) / 2.26e6\n" +
-          "w_evap = min(w_uptake_raw · η_kin, w_evap_cap)",
-        note: "泡水时间过长把块体冷透后，生块内部余热耗尽（T_bulk_exit 接近环境），即使在库区放很长时间也无法靠自身余热把吸收的水分蒸发掉。",
+          "仅当 T_surf < T_g (= SP_eff - 30°C) 时累积弹性热拉应力：\n" +
+          "σ_quench = [C_geom / (1 - ν_g)] · E_g(T) · α_g(T) · (min(T_mean, T_g) - T_surf)\n" +
+          "余热自干上限: w_evap ≤ 100 · (0.38 · c_p · max(0, T_bulk_exit - T_mob)) / 2.26e6",
+        note: "T > T_g 时沥青粘弹松弛不计弹性热应力；T < T_g 时引入有限块体形状约束系数 C_geom 及随温度变化的 E_g(T)、α_g(T)、抗拉强度 σ_t(T)。",
       },
     ],
     parameters: [
@@ -588,12 +597,13 @@ export const KB_CHAPTERS = [
         note: "250–550°C 升温过快遇上水冷釉封表皮，内部焦油蒸汽憋爆引起宏观鼓包膨胀 (vol_shrinkage < 0) 和 BABD 暴跌。",
       },
       {
-        name: "四分量焙烧裂纹损伤指数 (D_crack)",
-        nature: "经验关联",
+        name: "原位结焦修正、四分项失重守恒与两相 Bruggeman 电阻率",
+        nature: "动力学与本构",
         formula:
-          "D_crack = I_steam + I_tar + I_shrink (残极冲突/欠烧/层裂/急冷) + I_unload (卸炉芯温 >220°C)\n" +
-          "宏观开裂临界: D_crack ≥ 1.0",
-        note: "将裂纹原因精准归因到蒸汽剥落、焦油涨裂、收缩/层裂遗传或卸炉急冷四类具体物理机制。",
+          "CV_eff = clip(CV_lab × k_in_situ + ΔCV_ramp,P, 0.45, 0.78)  (默认 k_in_situ = 1.07，可调)\n" +
+          "失重四分项: Δm_total = Δm_沥青热解 + Δm_残余挥发分 + Δm_氧化烧损 + Δm_水分蒸发\n" +
+          "两相 Bruggeman 比电阻: ρ_s = [(1 - φ_b)·ρ_s,agg + φ_b·ρ_s,bind(Lc_bind)]·f_bond,  ρ_el = [ρ_s / (1 - ε)^(3/2)] · (1 + 0.22·D_crack)",
+        note: "以骨料焦与粘结焦固相体积混合电阻率叠加 Bruggeman 孔隙因子 (1-ε)^(-3/2) 替代经验幂律，并在刚性炭化冷却及出炉阶段采用随温度变化的 E(T)、α(T)、σ_t(T) 与形状约束系数核算热应力。",
       },
       {
         name: "挥发分自燃天然气热平衡与吨铝净炭耗",

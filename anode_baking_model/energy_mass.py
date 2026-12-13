@@ -93,4 +93,13 @@ def simulate_anode_baking(
         curve_surface_temp_C=pde["curve_surf"],
         curve_core_temp_C=pde["curve_core"],
         risk_flags=risk_flags,
+        loss_pitch_pyrolysis_pct=round(mq["pitch_vol_loss_frac"] * 100.0, 3),
+        loss_moisture_evap_pct=round(mq["moist_evap_frac"] * 100.0, 3),
+        loss_coke_residual_vm_pct=round(mq["coke_vm_release_frac"] * 100.0, 3),
+        loss_oxidation_burnoff_pct=round(mq["air_burn_frac"] * 100.0, 3),
+        total_wet_mass_loss_pct=round(mq["total_wet_mass_loss_frac"] * 100.0, 3),
+        rho_solid_matrix_uOhm_m=round(mq["rho_s_matrix"], 2),
+        rho_binder_coke_uOhm_m=round(mq["rho_s_bind"], 2),
+        Lc_binder_coke_nm=round(mq["Lc_binder"], 3),
+        max_baking_thermal_stress_MPa=round(mq["max_th_stress_MPa"], 3),
     )

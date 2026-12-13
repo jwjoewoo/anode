@@ -89,6 +89,8 @@ class VirginAggregatesAndFinesInput:
     screen_psd_coarse_40: Optional[List[float]] = None
     screen_psd_medium_40: Optional[List[float]] = None
     screen_psd_fine_40: Optional[List[float]] = None
+    mill_blaine_ssa_cm2_g: Optional[float] = None
+    bh_blaine_ssa_cm2_g: Optional[float] = None
 
     @classmethod
     def from_upstream_outputs(
@@ -119,6 +121,7 @@ class VirginAggregatesAndFinesInput:
                 "mill_rr_n": float(getattr(grind_out, "rosin_rammler_n")),
                 "mill_sphericity": float(getattr(grind_out, "sphericity")),
                 "Fe_mill_ppm": float(getattr(grind_out, "Fe_out_total_ppm")),
+                "mill_blaine_ssa_cm2_g": float(getattr(grind_out, "blaine_ssa_cm2_g")),
             })
         if baghouse_out is not None:
             params.update({
@@ -128,6 +131,7 @@ class VirginAggregatesAndFinesInput:
                 "Ash_bh_wt_pct": float(getattr(baghouse_out, "Ash_dust_wt_pct")),
                 "Na_bh_ppm": float(getattr(baghouse_out, "Na_dust_ppm")),
                 "Fe_bh_ppm": float(getattr(baghouse_out, "Fe_dust_ppm")),
+                "bh_blaine_ssa_cm2_g": float(getattr(baghouse_out, "blaine_ssa_dust_cm2_g")),
             })
         params.update(overrides)
         return cls(**params)
@@ -200,3 +204,4 @@ class ProportioningOutput:
     baking_shrinkage_conflict_index: float
     risk_flags: List[str] = field(default_factory=list)
     F_blend_ppm: float = 0.0
+    total_blaine_area_m2_per_100kg: float = 0.0

@@ -1,8 +1,9 @@
 """Integration and benchmark tests for Stage 09: batch_statistics full-chain & QC sampling.
 
-Re-baselined (v3): platform defaults changed to VRM mill (auto-tuned to 65% -75 um), Chinese batch
-kneader, explicit 01b crushing/screening PSDs and baked scrap without butts (beta = 0).
-- Default chain BABD moved 1.538 -> ~1.518 (VRM angular/narrow fines lower CPM packing in Stage 04).
+Re-baselined (v3 P1 + P2): platform defaults use VRM mill (calibrated multi-pass bed attrition,
+auto-tuned to 65% -75 um), Chinese batch kneader, explicit 01b crushing/screening PSDs, baked scrap
+without butts (beta = 0), in-situ coking factor 1.07, and Bruggeman two-phase resistivity.
+- Default VRM chain BABD is ~1.556 g/cm3 (on par with ball mill and comfortably above 1.53 g/cm3).
 - Single-chain time limit raised 50 -> 150 ms (screening + separator auto-tune iterations).
 - LHS limit raised 4 -> 6 s; batch perturbations hold separator rpm at the nominal value.
 - QC test now checks lot-acceptance discrimination (n=25 rejects a defective lot more often than n=5)
@@ -32,8 +33,8 @@ class TestFullChainAndBatchStatistics(unittest.TestCase):
         dt_ms = (time.perf_counter() - t0) * 1000.0
         self.assertLess(dt_ms, 150.0, f"Single chain too slow: {dt_ms:.1f} ms")
         self.assertEqual(res_green.coke_source_mode, "green_coke_calcination")
-        self.assertAlmostEqual(res_green.kpis["babd_g_cm3"], 1.518, delta=0.015)
-        self.assertAlmostEqual(res_green.kpis["electrical_resistivity_uOhm_m"], 55.0, delta=3.0)
+        self.assertAlmostEqual(res_green.kpis["babd_g_cm3"], 1.556, delta=0.015)
+        self.assertAlmostEqual(res_green.kpis["electrical_resistivity_uOhm_m"], 54.1, delta=3.0)
         self.assertGreater(res_green.kpis["co2_reactivity_residue_pct"], 85.0)
         self.assertEqual(res_green.stage05_kneading.kneader_type_used, "batch_sigma_kneader")
 

@@ -27,6 +27,7 @@ class CalcinedCokeFeedInput:
     Ni_feed_ppm: float = 178.0
     Na_feed_ppm: float = 135.0
     Ca_feed_ppm: float = 168.0
+    bond_work_index_kWh_t: Optional[float] = None
 
     def __post_init__(self) -> None:
         _check_range("rho_true_g_cm3", self.rho_true_g_cm3, 1.70, 2.18)
@@ -43,6 +44,8 @@ class CalcinedCokeFeedInput:
         _check_range("Fe_feed_ppm", self.Fe_feed_ppm, 0.0, 5000.0)
         _check_range("S_feed_wt_pct", self.S_feed_wt_pct, 0.1, 8.0)
         _check_range("Ash_feed_wt_pct", self.Ash_feed_wt_pct, 0.02, 4.0)
+        if self.bond_work_index_kWh_t is not None:
+            _check_range("bond_work_index_kWh_t", self.bond_work_index_kWh_t, 8.0, 42.0)
 
     @classmethod
     def from_calciner_output(cls, calc_out: Any, **overrides: Any) -> "CalcinedCokeFeedInput":
@@ -157,3 +160,8 @@ class FineGrindingOutput:
     under_calcined_in_coarse_gt75um_pct: float
     mass_balance_error: float
     risk_flags: List[str] = field(default_factory=list)
+    geometric_ssa_cm2_g: float = 0.0
+    F80_um: float = 0.0
+    P80_um: float = 0.0
+    bond_wi_kWh_t: float = 0.0
+    bond_wi_source: str = "estimated_from_hgi"

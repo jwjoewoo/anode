@@ -153,6 +153,7 @@ class FullChainConfig:
     ball_mill: BallMillConfig = field(default_factory=BallMillConfig)
     vrm: VerticalRollerMillConfig = field(default_factory=VerticalRollerMillConfig)
     grinding_solver: GrindingSolverConfig = field(default_factory=GrindingSolverConfig)
+    grinding_bond_wi_kWh_t: Optional[float] = None
 
     baghouse_streams: BaghouseStreamsInput = field(default_factory=BaghouseStreamsInput)
     baghouse_dosing: DosingAndBlendingInput = field(default_factory=DosingAndBlendingInput)
@@ -299,7 +300,7 @@ def run_full_chain(
             stage_cache[k_scr] = out_scr
 
     # Stage 02: Fine Grinding (mill feed = fine bin c of the screen)
-    k02 = ("s02", k01, k_scr, astuple(cfg.grinding_op), astuple(cfg.ball_mill), astuple(cfg.vrm), astuple(cfg.grinding_solver)) if (stage_cache is not None and k01 is not None) else None
+    k02 = ("s02", k01, k_scr, astuple(cfg.grinding_op), astuple(cfg.ball_mill), astuple(cfg.vrm), astuple(cfg.grinding_solver), cfg.grinding_bond_wi_kWh_t) if (stage_cache is not None and k01 is not None) else None
     if k02 is not None and k02 in stage_cache:
         out_02 = stage_cache[k02]
     else:
@@ -312,6 +313,7 @@ def run_full_chain(
             feed_d50_um=_clip(out_scr.fine_bin_d50_um, 120.0, 1600.0),
             feed_rr_n=_clip(out_scr.fine_bin_rr_n, 0.5, 2.5),
             feed_fines_lt_75um_pct=_clip(out_scr.fine_bin_minus_75um_pct, 0.5, 80.0),
+            bond_work_index_kWh_t=cfg.grinding_bond_wi_kWh_t,
         )
         out_02 = simulate_grinding(feed_02, cfg.grinding_op, cfg.ball_mill, cfg.vrm, cfg.grinding_solver)
         if k02 is not None:
@@ -415,6 +417,8 @@ def run_full_chain(
         coking_value_lab_pct=cfg.pitch.coking_value_wt_pct,
         Na_matrix_ppm=na_matrix_inst,
         anode_thickness_mm=min(cfg.mold_geom.width_mm, cfg.mold_geom.target_height_mm),
+        anode_length_mm=cfg.mold_geom.length_mm,
+        anode_width_mm=max(cfg.mold_geom.width_mm, cfg.mold_geom.target_height_mm),
     )
     out_08 = simulate_anode_baking(up_08, cfg.baking_op)
     chem = compute_baked_anode_chemistry(cfg, out_04, out_08)
@@ -447,6 +451,8 @@ def run_full_chain(
         "pitch_excess_wt_pct": out_04.pitch_excess_wt_pct,
         "pore_infiltration_pct": out_05.pore_infiltration_efficiency_pct,
         "gabd_g_cm3": out_06.green_bulk_density_avg_g_cm3,
+        "green_total_porosity_pct": out_06.green_total_porosity_pct,
+        "green_interparticle_porosity_pct": out_06.green_interparticle_porosity_pct,
         "lamination_stress_ratio": out_06.lamination_stress_ratio,
         "moisture_into_baking_wt_pct": out_07.moisture_into_baking_wt_pct,
         "babd_g_cm3": out_08.babd_g_cm3,

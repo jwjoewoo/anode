@@ -21,9 +21,10 @@ def build_breakage_matrix(
         w_att = clip_val(0.32 + 0.10 * beta_p, 0.12, 0.58)
         g_att = 0.58
     else:
-        g_imp = 1.45 - 0.10 * beta_p
-        w_att = clip_val(0.08 + 0.06 * beta_p, 0.02, 0.25)
-        g_att = 0.65
+        # Multi-pass particle-bed compression + inter-particle shear attrition on VRM table
+        g_imp = 1.01 - 0.08 * beta_p
+        w_att = clip_val(0.28 + 0.08 * beta_p, 0.12, 0.50)
+        g_att = 0.58
 
     # Ratio matrices r_top[i, j] = e[i] / d[j], r_bot[i, j] = e[i+1] / d[j]
     r_top = np.clip(e[:-1, None] / d[None, :], 0.0, 1.0)
@@ -103,6 +104,8 @@ def compute_mill_mechanics(
         )
         n_tanks = 3
         I_vib = 0.0
+        eta_eff = eta_cush
+        h_bed = 30.0
     else:
         D_t = vrm_cfg.D_table_m
         N_t = vrm_cfg.N_table_rpm
@@ -123,7 +126,7 @@ def compute_mill_mechanics(
         Pi_E = (P_shaft / 142.0) / (M_holdup / 95.0)
         d_sub = d[:-1]
         S_base[:-1] = (
-            0.038
+            0.031
             * Pi_E
             * K_mat
             * f_moist
@@ -134,6 +137,7 @@ def compute_mill_mechanics(
         delta_wear = 0.0
         n_tanks = 6
         U_fill = 1.0
+        eta_eff = eta_bed
 
     return {
         "S_base": S_base,
@@ -145,4 +149,7 @@ def compute_mill_mechanics(
         "delta_wear": delta_wear,
         "n_tanks": n_tanks,
         "tau_pass": M_holdup / max(M_tot_in, 1e-6),
+        "hgi_eff": hgi_eff,
+        "eta_eff": eta_eff,
+        "h_bed": h_bed,
     }

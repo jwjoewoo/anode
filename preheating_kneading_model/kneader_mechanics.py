@@ -154,8 +154,10 @@ def run_kneader_mechanics(
     w_post[15:32] += f_coarse_crushed * q_weights
     w_post /= np.sum(w_post)
 
+    # Crushed new surface: separate pure geometric external area (129 m2/kg) from Blaine rough area (165 m2/kg)
+    dA_crush_geom = (100.0 * f_coarse_crushed) * 129.0
     dA_crush = (100.0 * f_coarse_crushed) * 165.0
-    A_ext_post = up.total_external_area_m2_per_100kg + dA_crush
+    A_ext_post = up.total_external_area_m2_per_100kg + dA_crush_geom
 
     # CPM shift using 40-bin packing solver on post-knead vs pre-knead PSD (Eq. 4-12c)
     phi_pack_post = clip_val(

@@ -49,6 +49,7 @@ def default_industrial_uncertainties() -> List[ParameterUncertainty]:
         ParameterUncertainty("green_coke.S_db_wt_pct", "normal", 2.2, 0.25, 0.8, 5.5, "生焦硫分波动"),
         ParameterUncertainty("green_coke.V_ppm", "normal", 280.0, 45.0, 50.0, 900.0, "生焦钒含量波动"),
         ParameterUncertainty("green_coke.fines_lt_1mm_pct", "normal", 7.0, 2.2, 1.0, 25.0, "生焦粉焦率波动"),
+        ParameterUncertainty("grinding_op.M_feed_t_h", "normal", 6.5, 0.40, 3.5, 12.0, "磨机给料量波动"),
         ParameterUncertainty("scrap_props.Na_butt_ppm", "lognormal", 750.0, 180.0, 250.0, 1800.0, "残极表面钠波动"),
         ParameterUncertainty("pitch.softening_point_C", "normal", 110.0, 1.8, 98.0, 125.0, "沥青软化点波动"),
         ParameterUncertainty("pitch.QI_wt_pct", "normal", 8.5, 1.0, 3.0, 16.0, "沥青QI波动"),

@@ -34,35 +34,74 @@ def build_grinding_output(
     d25 = quantile_diameter(w_prod, e, 0.25)
     d50 = quantile_diameter(w_prod, e, 0.50)
     d75 = quantile_diameter(w_prod, e, 0.75)
+    d80 = quantile_diameter(w_prod, e, 0.80)
     d90 = quantile_diameter(w_prod, e, 0.90)
+    f_feed_arr = sol.get("f_feed")
+    f80 = quantile_diameter(f_feed_arr, e, 0.80) if f_feed_arr is not None else max(feed.feed_d50_um * 1.65, d80 + 50.0)
 
     n_rr = (math.log(-math.log(0.25)) - math.log(-math.log(0.75))) / max(
         math.log(d75 / max(d25, 1e-6)), 1e-6
     )
+
+    mech = sol["mech"]
+    P_mech_nom = float(mech["P_shaft"])
+    dP_mill = float(mech["dP_mill"])
+    M_holdup = float(mech["M_holdup"])
+    U_fill = float(mech["U_fill"])
+    I_vib = float(mech["I_vib"])
+    delta_wear = float(mech.get("delta_wear", 0.0))
+    hgi_eff = float(mech.get("hgi_eff", 50.0))
+    eta_eff = float(mech.get("eta_eff", 1.0))
+    h_bed = float(mech.get("h_bed", 30.0))
 
     clr = (M_tot_in - M_feed_s) / M_feed_s
     eta2 = clip_val(feed.over_puffed_pct / 100.0, 0.0, 0.95)
     if op.mill_type == "ball_mill":
         psi = clip_val(0.77 + 0.012 * math.log(1.0 + clr) - 0.04 * eta2, 0.62, 0.86)
     else:
-        psi = clip_val(0.65 + 0.008 * math.log(1.0 + clr) - 0.05 * eta2, 0.55, 0.74)
+        # Multi-pass particle-bed shear rounds edges similarly to ball mill unless bed collapses
+        thin_bed_penalty = 0.09 * max(0.0, (18.0 - h_bed) / 10.0)
+        psi = clip_val(0.774 + 0.010 * math.log(1.0 + clr) - 0.04 * eta2 - thin_bed_penalty, 0.58, 0.85)
 
-    blaine_ssa = float(
-        np.sum(w_prod * (6.0e4 / (psi * feed.rho_true_g_cm3 * np.maximum(d, 1.2)))) * 1.28
+    # Separate pure geometric external SSA from Blaine air-permeability SSA (surface roughness factor)
+    geom_ssa = float(
+        np.sum(w_prod * (6.0e4 / (psi * feed.rho_true_g_cm3 * np.maximum(d, 1.2))))
     )
+    k_rough = 1.28 + 0.15 * max(0.0, feed.porosity_particle_pct / 100.0 - 0.194)
+    blaine_ssa = geom_ssa * k_rough
+
     eps_pack_dust = clip_val(
-        0.375 + 0.075 * (n_rr - 0.92) + 0.24 * (0.78 - psi),
+        0.375 + 0.045 * (n_rr - 0.92) + 0.24 * (0.78 - psi),
         0.28,
         0.54,
     )
+    # Binder demand shift is strictly tied to Blaine SSA and packing voidage
     pitch_shift = 0.55 * ((blaine_ssa - 3850.0) / 1000.0) + 4.5 * (eps_pack_dust - 0.375)
 
-    mech = sol["mech"]
-    P_shaft = float(mech["P_shaft"])
-    dP_mill = float(mech["dP_mill"])
-    M_holdup = float(mech["M_holdup"])
-    U_fill = float(mech["U_fill"])
-    I_vib = float(mech["I_vib"])
+    # Bond Work Index comminution energy law: W = 10 * Wi * (1/sqrt(P80) - 1/sqrt(F80))
+    if feed.bond_work_index_kWh_t is not None:
+        wi_used = float(feed.bond_work_index_kWh_t)
+        wi_source = "measured"
+    else:
+        wi_used = 515.0 / (max(hgi_eff, 20.0) ** 0.82)
+        wi_source = "estimated_from_hgi"
+
+    w_bond_base = 10.0 * wi_used * max(
+        0.0,
+        (1.0 / math.sqrt(max(d80, 5.0))) - (1.0 / math.sqrt(max(f80, d80 + 1.0))),
+    )
+    # Rowland-Bond dry fine-grinding factor when P80 < 70 um
+    f_fine = max(1.0, (d80 + 10.3) / (1.145 * d80)) if d80 < 70.0 else 1.0
+    if op.mill_type == "ball_mill":
+        # Fixed steel-ball charge lifting torque (~54% of rated tumbling shaft power) + Bond dry comminution power
+        P_charge_lift = 0.54 * P_mech_nom
+        P_comminution = op.M_feed_t_h * w_bond_base * 1.36 * f_fine * (1.0 + 0.85 * delta_wear) / max(eta_eff, 0.35)
+        P_shaft = P_charge_lift + P_comminution
+    else:
+        # VRM has no heavy ball charge: table drive baseline (~18% of rated power) + direct bed Bond comminution
+        P_table_drive = 0.18 * P_mech_nom
+        P_comminution = op.M_feed_t_h * w_bond_base * 1.30 * f_fine / max(eta_eff, 0.40)
+        P_shaft = P_table_drive + P_comminution
 
     Q_air_s = Q_air_m3_h / 3600.0
     P_fan = (Q_air_s * (dP_mill + 1600.0)) / (1000.0 * 0.72)
@@ -124,4 +163,9 @@ def build_grinding_output(
         under_calcined_in_coarse_gt75um_pct=round(under_in_gt75, 2),
         mass_balance_error=mass_balance_error,
         risk_flags=risk_flags,
+        geometric_ssa_cm2_g=round(geom_ssa, 1),
+        F80_um=round(f80, 1),
+        P80_um=round(d80, 2),
+        bond_wi_kWh_t=round(wi_used, 2),
+        bond_wi_source=wi_source,
     )

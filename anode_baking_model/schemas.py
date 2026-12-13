@@ -36,6 +36,9 @@ class UpstreamGreenAnodeFullState:
     S_blend_pct: float = 1.98
     Ash_blend_pct: float = 0.51
     anode_thickness_mm: float = 610.0
+    anode_length_mm: float = 1550.0
+    anode_width_mm: float = 660.0
+    coke_residual_vm_wt_pct: float = 0.0
 
     @classmethod
     def from_full_chain(
@@ -57,6 +60,7 @@ class UpstreamGreenAnodeFullState:
                 "under_calcined_coke_pct": float(getattr(calc_out, "under_calcined_pct")),
                 "rho_true_agg_g_cm3": float(getattr(calc_out, "rho_true_mean_g_cm3")),
                 "Lc_agg_nm": float(getattr(calc_out, "Lc_mean_nm")),
+                "coke_residual_vm_wt_pct": float(getattr(calc_out, "VM_out_wt_pct", 0.0)),
             })
         if bh_out is not None:
             params["Na_matrix_ppm"] = float(getattr(bh_out.blend_nominal, "Na_matrix_ppm"))
@@ -116,6 +120,7 @@ class RingFurnaceOperatingInput:
     packing_fines_degradation_pct: float = 8.0
     top_cover_thickness_mm: float = 220.0
     pit_layer_position: Literal["top", "middle", "bottom"] = "middle"
+    in_situ_coking_factor: float = 1.07
 
     def __post_init__(self) -> None:
         _check_range("fire_cycle_h", self.fire_cycle_h, 18.0, 48.0)
@@ -125,6 +130,7 @@ class RingFurnaceOperatingInput:
         _check_range("air_leakage_pct", self.air_leakage_pct, 3.0, 40.0)
         if self.pit_layer_position not in ("top", "middle", "bottom"):
             raise ValueError(f"Unsupported pit_layer_position: {self.pit_layer_position}")
+        _check_range("in_situ_coking_factor", self.in_situ_coking_factor, 0.95, 1.25)
 
 
 @dataclass
@@ -161,3 +167,12 @@ class BakedAnodeOutput:
     curve_surface_temp_C: List[float]
     curve_core_temp_C: List[float]
     risk_flags: List[str] = field(default_factory=list)
+    loss_pitch_pyrolysis_pct: float = 0.0
+    loss_moisture_evap_pct: float = 0.0
+    loss_coke_residual_vm_pct: float = 0.0
+    loss_oxidation_burnoff_pct: float = 0.0
+    total_wet_mass_loss_pct: float = 0.0
+    rho_solid_matrix_uOhm_m: float = 0.0
+    rho_binder_coke_uOhm_m: float = 0.0
+    Lc_binder_coke_nm: float = 0.0
+    max_baking_thermal_stress_MPa: float = 0.0

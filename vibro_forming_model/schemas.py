@@ -149,3 +149,5 @@ class GreenAnodeFormingOutput:
     T_core_after_cool_C: float
     T_bulk_avg_after_cool_C: float
     risk_flags: List[str] = field(default_factory=list)
+    green_interparticle_porosity_pct: float = 0.0
+    green_intraparticle_porosity_pct: float = 0.0

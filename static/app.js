@@ -175,8 +175,18 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
 
   // Pitch beta-resin & multi-temperature viscosity summary + Batch Kneader cycle
   const betaNote = document.getElementById("pitchBetaViscNote");
-  betaNote.innerHTML = `β-树脂 (TI-QI): <strong>${s05.beta_resin_wt_pct.toFixed(1)}%</strong> · 黏度 160/180/200°C: <strong>${s05.pitch_visc_160C_mPa_s.toFixed(0)} / ${s05.pitch_visc_180C_mPa_s.toFixed(0)} / ${s05.pitch_visc_200C_mPa_s.toFixed(0)} mPa·s</strong>`;
+  const viscModeTag = s05.viscosity_model_label || (s05.viscosity_is_estimated ? "估算（仅软化点单点经验式）" : "标定（三点VFT）");
+  betaNote.innerHTML = `β-树脂 (TI-QI): <strong>${s05.beta_resin_wt_pct.toFixed(1)}%</strong> · 黏度 160/180/200°C: <strong>${s05.pitch_visc_160C_mPa_s.toFixed(0)} / ${s05.pitch_visc_180C_mPa_s.toFixed(0)} / ${s05.pitch_visc_200C_mPa_s.toFixed(0)} mPa·s</strong> · <span>${viscModeTag}</span>`;
   betaNote.classList.toggle("warn", s05.beta_resin_wt_pct < 16.0);
+
+  // Stage 02 Grinding summary: geometric vs Blaine SSA + Bond Wi
+  const grindNote = document.getElementById("grindingSummaryNote");
+  if (grindNote) {
+    const wiSrc = s02.bond_wi_source === "measured" ? "实测Wi" : "由HGI换算";
+    const geomSsa = s02.geometric_ssa_cm2_g ? Math.round(s02.geometric_ssa_cm2_g) : "--";
+    grindNote.innerHTML = `Blaine比表 <strong>${Math.round(s02.blaine_ssa_cm2_g)} cm²/g</strong>（几何外比表 ${geomSsa} cm²/g）· D90 ${s02.D90_um.toFixed(1)} μm · RR均匀度 n=${s02.rosin_rammler_n.toFixed(3)}<br/>` +
+      `Bond功指数 Wi=<strong>${(s02.bond_wi_kWh_t || 0).toFixed(2)} kWh/t</strong> (${wiSrc}, F80=${(s02.F80_um || 0).toFixed(0)}→P80=${(s02.P80_um || 0).toFixed(1)} μm) · 总比电耗 <strong>${s02.specific_energy_kWh_t.toFixed(2)} kWh/t</strong> · 铁磨损 +${s02.delta_Fe_wear_ppm.toFixed(1)} ppm`;
+  }
 
   const bkNote = document.getElementById("batchKneaderThroughputNote");
   if (s05.kneader_type_used === "batch_sigma_kneader") {
@@ -340,12 +350,15 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   document.getElementById("pitchViscPill").textContent = `TI ${state.config.pitch.TI_wt_pct.toFixed(1)}% | QI ${state.config.pitch.QI_wt_pct.toFixed(1)}% | β ${s05.beta_resin_wt_pct.toFixed(1)}%`;
   renderPitchViscosityCurve(document.getElementById("pitchViscCurveContainer"), s05, state.config.pitch);
 
-  document.getElementById("formingProfilePill").textContent = `底 ${s06.density_bottom_g_cm3.toFixed(4)} / 谷 ${s06.density_saddle_min_g_cm3.toFixed(4)} / 顶 ${s06.density_top_g_cm3.toFixed(4)}`;
+  const interPor = s06.green_interparticle_porosity_pct !== undefined ? s06.green_interparticle_porosity_pct.toFixed(2) : "--";
+  document.getElementById("formingProfilePill").textContent = `底 ${s06.density_bottom_g_cm3.toFixed(4)} / 谷 ${s06.density_saddle_min_g_cm3.toFixed(4)} / 顶 ${s06.density_top_g_cm3.toFixed(4)} | 总孔 ${s06.green_total_porosity_pct.toFixed(1)}% (粒间 ${interPor}%)`;
   renderVerticalDensitySaddle(document.getElementById("saddleChartContainer"), s06);
 
   document.getElementById("coolingDiagnosticBox").innerHTML = `
     <div class="smelter-row"><span>入水前干态实测 GABD (物理不变量)</span><strong>${s07.gabd_measured_pre_cool_g_cm3.toFixed(4)} g/cm³</strong></div>
+    <div class="smelter-row"><span>生坯总孔隙率(真密度) / 颗粒间孔隙率(表观密度)</span><strong>${s06.green_total_porosity_pct.toFixed(2)}% / ${interPor}%</strong></div>
     <div class="smelter-row"><span>冷却介质与模式</span><strong>${s07.cooling_mode === "water_immersion" ? "水槽浸泡水冷" : "空气冷却"}</strong></div>
+    <div class="smelter-row"><span>玻璃化温度以下峰值热拉应力 / 急冷冲击指数</span><strong>${(s07.max_quench_stress_MPa || 0).toFixed(2)} MPa / ${s07.quench_thermal_shock_index.toFixed(3)}</strong></div>
     <div class="smelter-row"><span>开孔连通气孔率</span><strong>${s07.open_connected_porosity_pct.toFixed(2)} %</strong></div>
     <div class="smelter-row"><span>冷却槽毛细+冷缩生块吸水增量</span><strong>+${s07.raw_water_uptake_wt_pct.toFixed(3)} % (${s07.raw_water_uptake_kg_per_block.toFixed(2)} kg/块)</strong></div>
     <div class="smelter-row"><span>库区余热自干蒸发效率</span><strong>${s07.self_drying_efficiency_pct.toFixed(1)} %</strong></div>
@@ -363,8 +376,10 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
     <div class="smelter-row"><span>250–550°C 排挥发分最大表面-芯部温差</span><strong>${s08.max_dT_devol_C.toFixed(1)} °C</strong></div>
     <div class="smelter-row"><span>预热期内部水蒸气峰值压力</span><strong>${s08.max_steam_pressure_kPa.toFixed(1)} kPa</strong></div>
     <div class="smelter-row"><span>排挥发分期焦油蒸汽内压峰值</span><strong>${s08.max_tar_pressure_kPa.toFixed(1)} kPa</strong></div>
-    <div class="smelter-row"><span>焙烧有效结焦值 / 干基失重率</span><strong>${s08.effective_coking_value_pct.toFixed(2)}% / ${s08.dry_mass_loss_pct.toFixed(2)}%</strong></div>
-    <div class="smelter-row"><span>综合焙烧裂纹损伤指数 (D_crack &lt; 1.0)</span><strong>${s08.baking_crack_damage_index.toFixed(3)}</strong></div>
+    <div class="smelter-row"><span>焙烧原位有效结焦值 / 干基失重率</span><strong>${s08.effective_coking_value_pct.toFixed(2)}% / ${s08.dry_mass_loss_pct.toFixed(2)}%</strong></div>
+    <div class="smelter-row"><span>失重四分项 (热解/残挥/氧化 + 水分)</span><strong>${(s08.loss_pitch_pyrolysis_pct || 0).toFixed(2)} / ${(s08.loss_coke_residual_vm_pct || 0).toFixed(2)} / ${(s08.loss_oxidation_burnoff_pct || 0).toFixed(2)} + ${(s08.loss_moisture_evap_pct || 0).toFixed(2)}%</strong></div>
+    <div class="smelter-row"><span>两相固相基质 ρ_s / 粘结焦微晶 Lc</span><strong>${(s08.rho_solid_matrix_uOhm_m || 0).toFixed(1)} μΩ·m / ${(s08.Lc_binder_coke_nm || 0).toFixed(2)} nm</strong></div>
+    <div class="smelter-row"><span>冷却/出炉峰值热拉应力 / 裂纹指数 D_crack</span><strong>${(s08.max_baking_thermal_stress_MPa || 0).toFixed(2)} MPa / ${s08.baking_crack_damage_index.toFixed(3)}</strong></div>
   `;
 
   document.getElementById("bakingEnergyBox").innerHTML = `

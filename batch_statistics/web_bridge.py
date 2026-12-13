@@ -152,6 +152,8 @@ _OPTIONAL_NUMERIC_FIELDS = (
     "baghouse_instant_pct",
     "T_jacket_C",
     "tau_knead_min",
+    "grinding_bond_wi_kWh_t",
+    "bond_work_index_kWh_t",
 )
 
 

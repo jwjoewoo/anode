@@ -112,3 +112,5 @@ class GreenCoolingOutput:
     stack_creep_slump_mm: float
     total_dimensional_slump_mm: float
     risk_flags: List[str] = field(default_factory=list)
+    max_quench_stress_MPa: float = 0.0
+    glassy_tensile_strength_MPa: float = 0.0

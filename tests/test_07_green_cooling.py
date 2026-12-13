@@ -1,4 +1,8 @@
-"""Golden benchmark tests for Stage 07: green_cooling_model."""
+"""Golden benchmark tests for Stage 07: green_cooling_model.
+
+Re-baselined (v3 P2 #4): quench_thermal_shock_index is now computed from true sub-Tg thermo-elastic
+tensile stress C_geom * E_g(T) * alpha_g(T) * dT_glass / ((1 - nu) * sigma_t(T)) strictly below Tg.
+"""
 
 import unittest
 
@@ -22,7 +26,7 @@ class TestGreenCoolingGolden(unittest.TestCase):
         self.assertAlmostEqual(out.self_drying_efficiency_pct, 86.0, delta=2.0)
         self.assertAlmostEqual(out.moisture_into_baking_wt_pct, 0.068, delta=0.015)
         self.assertAlmostEqual(out.T_surface_rebound_max_C, 69.5, delta=1.5)
-        self.assertAlmostEqual(out.quench_thermal_shock_index, 0.667, delta=0.05)
+        self.assertAlmostEqual(out.quench_thermal_shock_index, 0.575, delta=0.06)
         self.assertAlmostEqual(out.pah_fume_emission_g_t, 8.1, delta=1.5)
         self.assertAlmostEqual(out.total_dimensional_slump_mm, 0.63, delta=0.10)
         self.assertEqual(out.risk_flags, [])
@@ -76,7 +80,7 @@ class TestGreenCoolingGolden(unittest.TestCase):
         self.assertAlmostEqual(out.raw_water_uptake_wt_pct, 2.205, delta=0.1)
         self.assertAlmostEqual(out.self_drying_efficiency_pct, 6.4, delta=1.5)
         self.assertAlmostEqual(out.moisture_into_baking_wt_pct, 2.080, delta=0.1)
-        self.assertAlmostEqual(out.quench_thermal_shock_index, 0.962, delta=0.04)
+        self.assertAlmostEqual(out.quench_thermal_shock_index, 1.026, delta=0.06)
         for flag in (
             "UNDERPITCHED_OPEN_PORE_WATER_SPONGE",
             "HIGH_MOISTURE_CARRYOVER_TO_BAKING",

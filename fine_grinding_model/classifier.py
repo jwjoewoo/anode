@@ -26,11 +26,16 @@ def compute_tromp_curve(
         450.0,
     )
 
-    kappa0 = 2.10 if mill_type == "ball_mill" else 2.90
+    kappa0 = 2.10 if mill_type == "ball_mill" else 3.05
     kappa_sep = kappa0 / (1.0 + 0.08 * max(mu_load - 1.2, 0.0))
     w_m = moisture_wt_pct / 100.0
-    alpha_bp = clip_val(0.05 + 0.065 * mu_load + 4.0 * max(w_m - 0.003, 0.0), 0.04, 0.52)
-    alpha_hook = clip_val(0.04 + 0.085 * mu_load, 0.03, 0.42)
+    if mill_type == "ball_mill":
+        alpha_bp = clip_val(0.05 + 0.065 * mu_load + 4.0 * max(w_m - 0.003, 0.0), 0.04, 0.52)
+        alpha_hook = clip_val(0.04 + 0.085 * mu_load, 0.03, 0.42)
+    else:
+        # Dynamic rotor-cage classifier provides cleaner dispersion and sharper top-size cut
+        alpha_bp = clip_val(0.035 + 0.048 * mu_load + 3.2 * max(w_m - 0.003, 0.0), 0.03, 0.44)
+        alpha_hook = clip_val(0.03 + 0.065 * mu_load, 0.025, 0.36)
 
     E_clean = 1.0 - np.exp(-0.69315 * ((d / d50_sep) ** kappa_sep))
     alpha_fish = np.minimum(0.75, alpha_bp + alpha_hook * np.exp(-d / 9.0))

@@ -74,6 +74,8 @@ def solve_ring_furnace_pde(
     rho_s = up.gabd_dry_g_cm3 * 1000.0
 
     max_dT_devol = 0.0
+    max_cool_dT_rigid = 0.0
+    T_at_max_cool_dT = 200.0
     max_steam_P = 101.3
     max_tar_P = 101.3
     tar_rate_w_sum = 0.0
@@ -168,6 +170,12 @@ def solve_ring_furnace_pde(
             dT_dev = T[-1] - T[0]
             if dT_dev > max_dT_devol:
                 max_dT_devol = dT_dev
+        # Rigid baked carbon cooling stage: track core-to-surface tensile gradient only after coking peak
+        if th > t_soak_end:
+            dT_cool = max(0.0, T[0] - T[-1])
+            if dT_cool > max_cool_dT_rigid:
+                max_cool_dT_rigid = dT_cool
+                T_at_max_cool_dT = 0.5 * (T[0] + T[-1])
         if T[0] >= 1080.0 and th <= t_soak_end + 8.0:
             soak_1080_h += dt_hours
 
@@ -199,6 +207,8 @@ def solve_ring_furnace_pde(
         "T_unload_core": T_unload_core,
         "EBT_C": ebt_c,
         "max_dT_devol": max_dT_devol,
+        "max_cool_dT_rigid": max_cool_dT_rigid,
+        "T_at_max_cool_dT": T_at_max_cool_dT,
         "max_steam_P": max_steam_P,
         "max_tar_P": max_tar_P,
         "eff_devol_ramp": eff_devol_ramp,

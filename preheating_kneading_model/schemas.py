@@ -18,7 +18,7 @@ class UpstreamRecipeStateInput:
     V_surface_film_L: float = 2.25
     remelted_old_pitch_kg_per_100kg: float = 0.3045
     binder_softening_point_shift_C: float = 0.14
-    total_external_area_m2_per_100kg: float = 13053.1
+    total_external_area_m2_per_100kg: float = 10197.7
     porosity_coke_pct: float = 19.4
     wt_mill_fines_pct: float = 23.5
     wt_baghouse_dust_pct: float = 3.5
@@ -76,6 +76,7 @@ class CoalTarPitchInput:
     visc_1_mPa_s: float = 1089.0
     T_visc_2_C: float = 180.0
     visc_2_mPa_s: float = 311.0
+    equiviscous_sp_Pa_s: float = 1000.0
     # Pitch impurities (typical modified coal-tar pitch defaults; replace with lab analysis)
     Ash_wt_pct: float = 0.20
     S_wt_pct: float = 0.50
@@ -102,6 +103,7 @@ class CoalTarPitchInput:
             raise ValueError("T_visc_2_C must be > T_visc_1_C + 5.0")
         if not (self.visc_1_mPa_s > self.visc_2_mPa_s > 5.0):
             raise ValueError("Must satisfy visc_1_mPa_s > visc_2_mPa_s > 5.0")
+        _check_range("equiviscous_sp_Pa_s", self.equiviscous_sp_Pa_s, 100.0, 10000.0)
 
 
 @dataclass
@@ -193,3 +195,7 @@ class KneadedPasteOutput:
     batch_cycle_time_min: float = 0.0
     kneader_throughput_t_h: float = 0.0
     dry_mix_lag_after_C: float = 0.0
+    viscosity_is_estimated: bool = True
+    viscosity_model_label: str = "估算（仅软化点单点经验式）"
+    vft_T0_C: float = 58.0
+    vft_B_K: float = 780.0

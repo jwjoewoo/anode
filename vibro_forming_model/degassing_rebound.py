@@ -94,6 +94,8 @@ def solve_degassing_and_rebound(
     return {
         "M_paste_tot": M_paste_tot,
         "V_true_paste_min": V_true_paste_min,
+        "V_env_tot": V_env_tot,
+        "V_pitch_ext": V_pitch_ext,
         "V_green": V_green,
         "rho_green": rho_green,
         "P_pocket": P_pocket,

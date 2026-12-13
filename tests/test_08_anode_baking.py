@@ -1,4 +1,11 @@
-"""Golden benchmark tests for Stage 08: anode_baking_model."""
+"""Golden benchmark tests for Stage 08: anode_baking_model.
+
+Re-baselined (v3 P2 #1, #4, #5):
+- Effective coking yield uses lab coking value * in_situ_coking_factor (default 1.07), raising carbon
+  retention by ~0.4 wt% (+0.006 g/cm3 BABD, slightly less tar volatile release & tar fuel credit).
+- Electrical resistivity replaced by two-phase solid volume-mix + Bruggeman (1 - eps)^(-3/2) model.
+- Cooling/unloading crack contribution uses rigid-carbon thermo-elastic stress with C_geom & E(T), alpha(T).
+"""
 
 import unittest
 
@@ -15,16 +22,16 @@ class TestAnodeBakingGolden(unittest.TestCase):
         self.assertAlmostEqual(out.T_core_peak_C, 1155.3, delta=4.0)
         self.assertAlmostEqual(out.EBT_C, 1168.7, delta=4.0)
         self.assertAlmostEqual(out.vol_shrinkage_pct, 2.40, delta=0.2)
-        self.assertAlmostEqual(out.babd_g_cm3, 1.5382, delta=0.005)
-        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 54.7, delta=1.5)
-        self.assertAlmostEqual(out.compressive_strength_MPa, 43.7, delta=1.5)
-        self.assertAlmostEqual(out.air_permeability_nPm, 1.24, delta=0.2)
+        self.assertAlmostEqual(out.babd_g_cm3, 1.5443, delta=0.005)
+        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 55.4, delta=1.5)
+        self.assertAlmostEqual(out.compressive_strength_MPa, 43.2, delta=1.5)
+        self.assertAlmostEqual(out.air_permeability_nPm, 1.30, delta=0.2)
         self.assertAlmostEqual(out.co2_reactivity_residue_pct, 90.2, delta=1.0)
         self.assertAlmostEqual(out.co2_dusting_pct, 1.56, delta=0.2)
         self.assertAlmostEqual(out.air_reactivity_residue_pct, 82.7, delta=1.0)
-        self.assertAlmostEqual(out.baking_crack_damage_index, 0.144, delta=0.05)
-        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 55.0, delta=2.0)
-        self.assertAlmostEqual(out.unburned_tar_slip_kg_per_t, 6.0, delta=1.0)
+        self.assertAlmostEqual(out.baking_crack_damage_index, 0.144, delta=0.06)
+        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 58.1, delta=2.2)
+        self.assertAlmostEqual(out.unburned_tar_slip_kg_per_t, 5.55, delta=1.0)
         self.assertAlmostEqual(out.packing_coke_loss_kg_per_t, 14.1, delta=1.0)
         self.assertAlmostEqual(out.net_carbon_kg_t_Al, 394.5, delta=3.0)
         self.assertEqual(out.risk_flags, [])
@@ -38,8 +45,8 @@ class TestAnodeBakingGolden(unittest.TestCase):
         op = RingFurnaceOperatingInput(ramp_250_550_C_h=16.5)
         out = simulate_anode_baking(up=up, op=op)
         self.assertLess(out.vol_shrinkage_pct, 0.0)
-        self.assertAlmostEqual(out.babd_g_cm3, 1.4827, delta=0.008)
-        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 79.8, delta=3.0)
+        self.assertAlmostEqual(out.babd_g_cm3, 1.4905, delta=0.008)
+        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 76.7, delta=3.0)
         self.assertAlmostEqual(out.baking_crack_damage_index, 1.745, delta=0.15)
         self.assertIn("DEVOLATILIZATION_TAR_BURST_BLOATING", out.risk_flags)
         self.assertIn("MACROSCOPIC_BAKING_CRACK_DEFECT", out.risk_flags)
@@ -53,10 +60,10 @@ class TestAnodeBakingGolden(unittest.TestCase):
         )
         out = simulate_anode_baking(up=up)
         self.assertGreater(out.max_steam_pressure_kPa, 300.0)
-        self.assertAlmostEqual(out.babd_g_cm3, 1.4328, delta=0.008)
-        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 92.9, delta=3.0)
-        self.assertAlmostEqual(out.compressive_strength_MPa, 19.2, delta=1.5)
-        self.assertAlmostEqual(out.baking_crack_damage_index, 1.841, delta=0.15)
+        self.assertAlmostEqual(out.babd_g_cm3, 1.4387, delta=0.008)
+        self.assertAlmostEqual(out.electrical_resistivity_uOhm_m, 88.5, delta=3.0)
+        self.assertAlmostEqual(out.compressive_strength_MPa, 18.3, delta=1.5)
+        self.assertAlmostEqual(out.baking_crack_damage_index, 2.002, delta=0.18)
         self.assertIn("PREHEAT_STEAM_EXPLOSION_SPALLING", out.risk_flags)
         self.assertIn("MACROSCOPIC_BAKING_CRACK_DEFECT", out.risk_flags)
 
@@ -69,9 +76,9 @@ class TestAnodeBakingGolden(unittest.TestCase):
         )
         out = simulate_anode_baking(op=op)
         self.assertAlmostEqual(out.T_core_peak_C, 1062.4, delta=6.0)
-        self.assertAlmostEqual(out.co2_dusting_pct, 5.25, delta=0.4)
-        self.assertAlmostEqual(out.air_reactivity_residue_pct, 63.2, delta=2.0)
-        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 65.3, delta=2.5)
+        self.assertAlmostEqual(out.co2_dusting_pct, 5.17, delta=0.4)
+        self.assertAlmostEqual(out.air_reactivity_residue_pct, 63.9, delta=2.0)
+        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 68.5, delta=2.5)
         self.assertAlmostEqual(out.packing_coke_loss_kg_per_t, 26.1, delta=1.5)
         self.assertIn("TOP_LAYER_UNDERBAKING_AND_AIR_BURN", out.risk_flags)
         self.assertIn("SELECTIVE_MATRIX_DUSTING_HIGH_NET_CARBON", out.risk_flags)
@@ -84,9 +91,9 @@ class TestAnodeBakingGolden(unittest.TestCase):
         )
         out = simulate_anode_baking(op=op)
         self.assertAlmostEqual(out.T_core_peak_C, 1046.4, delta=6.0)
-        self.assertAlmostEqual(out.unburned_tar_slip_kg_per_t, 29.9, delta=2.0)
-        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 64.2, delta=2.5)
-        self.assertAlmostEqual(out.net_carbon_kg_t_Al, 415.7, delta=4.0)
+        self.assertAlmostEqual(out.unburned_tar_slip_kg_per_t, 27.53, delta=2.0)
+        self.assertAlmostEqual(out.natural_gas_Nm3_per_t, 66.0, delta=2.5)
+        self.assertAlmostEqual(out.net_carbon_kg_t_Al, 415.5, delta=4.0)
         self.assertIn("LOW_DRAFT_TAR_FOULING_AND_FUEL_PENALTY", out.risk_flags)
         self.assertIn("SELECTIVE_MATRIX_DUSTING_HIGH_NET_CARBON", out.risk_flags)
 

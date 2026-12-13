@@ -38,11 +38,15 @@ def _march_generalized_radial(
     pitch_excess: float,
     bleed_idx: float,
     RH_pct: float,
+    c_geom: float = 0.714,
+    gabd: float = 1.60,
 ) -> Dict[str, object]:
     Nr = len(T_vec)
     dt = total_s / max(n_steps, 1)
     T_cur = T_vec.copy()
     max_shock = 0.0
+    max_stress_MPa = 0.0
+    sigma_t_at_max = 3.0
     vol_loss_g_t = 0.0
     creep_int = 0.0
     T_surf_min = float(T_cur[-1])
@@ -97,12 +101,40 @@ def _march_generalized_radial(
         if T_surf > T_surf_min:
             T_surf_rebound = max(T_surf_rebound, T_surf)
 
+        # Thermo-elastic stress develops strictly below binder glass transition Tg (viscous relaxation above Tg)
         if T_surf < T_g:
-            brittle_fac = 1.0 + 0.22 * max(pitch_excess, 0.0) + 0.14 * max(bleed_idx - 1.0, 0.0)
-            dT_shock = max(0.0, (T_mean - T_surf) - 36.0)
-            shock_ratio = (dT_shock / 44.0) * brittle_fac
-            if shock_ratio > max_shock:
-                max_shock = shock_ratio
+            T_ref_glass = min(T_mean, T_g)
+            dT_glass = max(0.0, T_ref_glass - T_surf)
+            if dT_glass > 0.0:
+                nu_g = 0.24
+                dens_fac = (max(gabd, 1.20) / 1.60) ** 2.2
+                u_surf = clip_val((T_g - T_surf) / max(T_g, 20.0), 0.0, 1.15)
+                u_ref = clip_val((T_g - T_ref_glass) / max(T_g, 20.0), 0.0, 1.15)
+                E_surf_MPa = (1350.0 + 2750.0 * u_surf) * dens_fac
+                E_ref_MPa = (1350.0 + 2750.0 * u_ref) * dens_fac
+                E_chord_MPa = 0.5 * (E_surf_MPa + E_ref_MPa)
+                T_mid_g = 0.5 * (max(T_surf, 0.0) + max(T_ref_glass, 0.0))
+                alpha_g = (21.5 + 3.2 * max(pitch_excess, 0.0)) * 1e-6 * (
+                    0.88 + 0.12 * clip_val(T_mid_g / max(T_g, 20.0), 0.0, 1.0)
+                )
+                sigma_th_MPa = (c_geom / (1.0 - nu_g)) * E_chord_MPa * alpha_g * dT_glass
+
+                flaw_pen = (
+                    1.0
+                    + 0.14 * max(pitch_excess, 0.0)
+                    + 0.10 * max(bleed_idx - 1.0, 0.0)
+                    + 0.08 * max(-pitch_excess, 0.0)
+                )
+                sigma_t_MPa = (
+                    (2.35 + 0.42 * u_surf)
+                    * ((max(gabd, 1.20) / 1.60) ** 2.0)
+                    / flaw_pen
+                )
+                shock_ratio = sigma_th_MPa / max(sigma_t_MPa, 0.5)
+                if shock_ratio > max_shock:
+                    max_shock = shock_ratio
+                    max_stress_MPa = sigma_th_MPa
+                    sigma_t_at_max = sigma_t_MPa
 
         if in_air and T_surf > 80.0:
             T_K = T_surf + 273.15
@@ -130,6 +162,8 @@ def _march_generalized_radial(
     return {
         "T_final": T_cur,
         "max_shock": max_shock,
+        "max_stress_MPa": max_stress_MPa,
+        "sigma_t_MPa": sigma_t_at_max,
         "vol_loss_g_t": vol_loss_g_t,
         "creep_int": creep_int,
         "T_surf_rebound": T_surf_rebound,
@@ -146,6 +180,7 @@ def solve_two_phase_cooling_pde(
     A_over_V = 2.0 * (1.0 / L + 1.0 / W + 1.0 / H)
     R_min = 0.5 * min(L, W, H)
     p_geom = max(0.2, R_min * A_over_V - 1.0)
+    c_geom = 1.0 / (1.0 + 0.42 * (R_min / max(L, 0.2) + R_min / max(W, 0.2) + R_min / max(H, 0.2)))
 
     Nr = 21
     dr = R_min / Nr
@@ -170,7 +205,7 @@ def solve_two_phase_cooling_pde(
             T0, proc.T_water_C, h_w, proc.t_immersion_min * 60.0, 100, False, 0.0,
             r_f, dr, p_geom, vol_w, area_f, rho, cp, k_cond, T_g,
             block.T_demold_C, block.tau_yield_demold_kPa, block.pitch_excess_wt_pct,
-            block.pitch_bleeding_index, proc.RH_storage_pct,
+            block.pitch_bleeding_index, proc.RH_storage_pct, c_geom, gabd,
         )
         buoy_fac = 1.0 - (1.0 / max(gabd, 1.1))
         sigma_cool = 9.80665 * gabd * H * buoy_fac
@@ -181,7 +216,7 @@ def solve_two_phase_cooling_pde(
             T0, proc.T_ambient_air_C, h_a, proc.t_air_cool_h * 3600.0, 120, True, v_eff,
             r_f, dr, p_geom, vol_w, area_f, rho, cp, k_cond, T_g,
             block.T_demold_C, block.tau_yield_demold_kPa, block.pitch_excess_wt_pct,
-            block.pitch_bleeding_index, proc.RH_storage_pct,
+            block.pitch_bleeding_index, proc.RH_storage_pct, c_geom, gabd,
         )
         sigma_cool = 9.80665 * gabd * H
 
@@ -209,6 +244,8 @@ def solve_two_phase_cooling_pde(
         "T_rebound_max": float(ph2["T_surf_rebound"]),
         "dry_pot_kpa_h": float(ph2["dry_pot_kpa_h"]),
         "shock_idx": max(float(ph1["max_shock"]), float(ph2["max_shock"])),
+        "max_stress_MPa": max(float(ph1["max_stress_MPa"]), float(ph2["max_stress_MPa"])),
+        "sigma_t_MPa": float(ph1["sigma_t_MPa"]) if float(ph1["max_shock"]) >= float(ph2["max_shock"]) else float(ph2["sigma_t_MPa"]),
         "pah_loss_g_t": pah_conv + float(ph1["vol_loss_g_t"]) + float(ph2["vol_loss_g_t"]),
         "slump_cool_mm": slump_cool,
         "slump_stack_mm": slump_stack,

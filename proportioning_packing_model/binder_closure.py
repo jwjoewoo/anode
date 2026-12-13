@@ -121,9 +121,26 @@ def simulate_proportioning(
         m_coke_hot[active_m] * agg.rho_true_coke_g_cm3 + m_bs_hot[active_m] * scrap.rho_true_bs_g_cm3
     ) / m_tot_hot[active_m]
 
-    ssa_i = (6.0e4 / (psi_vec * rho_true_i * np.maximum(d, 1.2))) * 1.28
-    A_ext_tot = float(np.sum(m_tot_hot[active_m] * 0.1 * ssa_i[active_m]))
-    V_film = 1.72e-4 * A_ext_tot
+    # Separate pure geometric external area (m2 / 100 kg) from Blaine air-permeability area;
+    # surface binder film demand V_film is tied strictly to Blaine area.
+    ssa_geom_i = 6.0e4 / (psi_vec * rho_true_i * np.maximum(d, 1.2))
+    A_ext_tot = float(np.sum(m_tot_hot[active_m] * 0.1 * ssa_geom_i[active_m]))
+
+    k_rough_coke = 1.28 + 0.15 * max(0.0, eps_coke - 0.194)
+    m_mill_stream = Wmf * p_mill_40
+    m_bh_stream = Wbh * p_bh_40
+    m_other_stream = np.maximum(0.0, m_tot_hot - m_mill_stream - m_bh_stream)
+    A_blaine_other = float(np.sum(m_other_stream[active_m] * 0.1 * ssa_geom_i[active_m] * k_rough_coke))
+    if agg.mill_blaine_ssa_cm2_g is not None:
+        A_blaine_mill = Wmf * 0.1 * float(agg.mill_blaine_ssa_cm2_g)
+    else:
+        A_blaine_mill = float(np.sum(m_mill_stream[active_m] * 0.1 * ssa_geom_i[active_m] * k_rough_coke))
+    if agg.bh_blaine_ssa_cm2_g is not None:
+        A_blaine_bh = Wbh * 0.1 * float(agg.bh_blaine_ssa_cm2_g)
+    else:
+        A_blaine_bh = float(np.sum(m_bh_stream[active_m] * 0.1 * ssa_geom_i[active_m] * k_rough_coke))
+    A_blaine_tot = A_blaine_other + A_blaine_mill + A_blaine_bh
+    V_film = 1.72e-4 * A_blaine_tot
 
     m_pitch_act_opt = paste.rho_pitch_g_cm3 * (V_pore_infil + V_void_fill + V_film)
     m_pitch_new_opt = max(0.0, m_pitch_act_opt - m_pitch_remelt)
@@ -224,4 +241,5 @@ def simulate_proportioning(
         baking_shrinkage_conflict_index=round(shrink_conflict, 3),
         risk_flags=risk_flags,
         F_blend_ppm=round(f_blend, 1),
+        total_blaine_area_m2_per_100kg=round(A_blaine_tot, 1),
     )

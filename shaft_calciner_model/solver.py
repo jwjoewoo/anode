@@ -85,6 +85,8 @@ def _solve_single_pot(
     Lc = [1.22] * Nx
     eps_p = [coke.porosity_green] * Nx
     t_soak_1200 = [0.0] * Nx
+    T_max_K = [op.T_feed_C + 273.15] * Nx
+    tau_eff_1200 = [0.0] * Nx
 
     Q_cw_pred_W = 0.0
     T_heat_exit_C = None
@@ -171,6 +173,11 @@ def _solve_single_pot(
                 dt_arr[i] = dti
                 if stage == 0 and Ti >= 1473.15:
                     t_soak_1200[i] += dti
+                if Ti > T_max_K[i]:
+                    T_max_K[i] = Ti
+                if TC > 900.0:
+                    w_tau = min(2.5, exp(-(95000.0 / R_GAS) * ((1.0 / Ti) - (1.0 / 1473.15))))
+                    tau_eff_1200[i] += w_tau * dti
 
                 inv_RT = 1.0 / (R_GAS * Ti)
                 kw = 1.2e2 * exp(-42000.0 * inv_RT)
@@ -200,15 +207,18 @@ def _solve_single_pot(
                 Q_sink[i] = (rho_b / (psi * dti)) * (2.26e6 * dww + 3.8e5 * dw1 + 2.5e5 * dw2 + 1.5e5 * dw3)
                 Gscp[i] = gs_i * (820.0 + 1.38 * TC - 3.5e-4 * TC * TC)
 
-                arg = -((Ti - 273.15) - 1125.0) / 110.0
+                # Fischbach HTT-dominated crystallite growth: peak temperature dominates,
+                # thermally-weighted residence time contributes only a logarithmic secondary shift.
+                T_peak_C_i = T_max_K[i] - 273.15
+                T_htt_eff_C = T_peak_C_i + 15.0 * math.log((0.15 + tau_eff_1200[i] / 1800.0) / 1.15)
+                arg = -(T_htt_eff_C - 1169.0) / 105.0
                 if arg < -60.0:
                     arg = -60.0
                 elif arg > 60.0:
                     arg = 60.0
-                Lc_max = 1.22 + oti_lc / (1.0 + exp(arg))
-                if Lc_max > Lci:
-                    k_Lc = 3.5e3 * exp(-188000.0 * inv_RT)
-                    Lci = Lc_max - (Lc_max - Lci) * exp(-k_Lc * dti)
+                Lc_htt = 1.22 + oti_lc / (1.0 + exp(arg))
+                if Lc_htt > Lci:
+                    Lci = Lc_htt
                     Lc[i] = Lci
 
                 xi_h2 = 1.0 - min(max(w3i_new * inv_w3_0, 0.0), 1.0)
@@ -273,6 +283,8 @@ def _solve_single_pot(
                 elif ep > 0.48:
                     ep = 0.48
                 eps_p[i] = ep
+                if T_new[i] > T_max_K[i]:
+                    T_max_K[i] = T_new[i]
                 T[i] = T_new[i]
 
         if stage == 0:

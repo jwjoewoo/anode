@@ -1,4 +1,9 @@
-"""Golden benchmark tests for Stage 04: proportioning_packing_model."""
+"""Golden benchmark tests for Stage 04: proportioning_packing_model.
+
+Re-baselined (v3 P2 #7): total_external_area_m2_per_100kg now reports pure geometric external area
+(without the 1.28 Blaine roughness multiplier), while total_blaine_area_m2_per_100kg carries Blaine area
+and drives V_surface_film_L unchanged.
+"""
 
 import unittest
 
@@ -22,7 +27,8 @@ class TestProportioningGolden(unittest.TestCase):
         self.assertAlmostEqual(out.andreasen_q, 0.275, delta=0.008)
         self.assertAlmostEqual(out.cold_minus_75um_pct, 19.95, delta=0.3)
         self.assertAlmostEqual(out.hot_minus_75um_pct, 20.39, delta=0.3)
-        self.assertAlmostEqual(out.total_external_area_m2_per_100kg, 13053.0, delta=200.0)
+        self.assertAlmostEqual(out.total_external_area_m2_per_100kg, 10197.7, delta=180.0)
+        self.assertAlmostEqual(out.total_blaine_area_m2_per_100kg, 13053.1, delta=200.0)
         self.assertAlmostEqual(out.V_pore_infil_L, 2.98, delta=0.08)
         self.assertAlmostEqual(out.V_void_fill_L, 7.99, delta=0.15)
         self.assertAlmostEqual(out.V_surface_film_L, 2.25, delta=0.06)
@@ -87,7 +93,8 @@ class TestProportioningGolden(unittest.TestCase):
         agg = VirginAggregatesAndFinesInput(porosity_coke_pct=32.0)
         out = simulate_proportioning(recipe=recipe, agg=agg)
         self.assertAlmostEqual(out.V_pore_infil_L, 5.21, delta=0.15)
-        self.assertAlmostEqual(out.total_external_area_m2_per_100kg, 17141.0, delta=300.0)
+        self.assertAlmostEqual(out.total_external_area_m2_per_100kg, 13391.4, delta=250.0)
+        self.assertAlmostEqual(out.total_blaine_area_m2_per_100kg, 17394.1, delta=300.0)
         self.assertAlmostEqual(out.V_surface_film_L, 2.95, delta=0.08)
         self.assertAlmostEqual(out.optimal_new_pitch_paste_wt_pct, 18.12, delta=0.20)
         self.assertAlmostEqual(out.predicted_green_density_g_cm3, 1.3592, delta=0.020)

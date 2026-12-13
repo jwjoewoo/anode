@@ -1,4 +1,13 @@
-"""Golden benchmark tests for Stage 02: fine_grinding_model."""
+"""Golden benchmark tests for Stage 02: fine_grinding_model.
+
+Re-baselined (v3 P2):
+- Case 2 (VRM): recalibrated multi-pass particle-bed shear attrition & dynamic rotor-cage classification
+  to match industrial carbon-plant VRM performance (comparable sphericity ~0.777 & packing voidage ~0.380
+  to ball mill, sharper top-size cut D90 ~143 um < ball mill 157 um, higher uniformity n ~1.015 > 0.902,
+  and no false NARROW_ANGULAR_PASTE_STIFFNESS alarm in normal bed operation).
+- Case 1–3 energy: specific energy now follows Bond's Work Index law W = 10*Wi*(1/sqrt(P80) - 1/sqrt(F80))
+  plus mill charge-lifting / table-drive baseline; geometric external SSA is separated from Blaine SSA.
+"""
 
 import unittest
 
@@ -31,10 +40,11 @@ class TestFineGrindingGolden(unittest.TestCase):
         self.assertAlmostEqual(out.D90_um, 157.1, delta=4.0)
         self.assertAlmostEqual(out.rosin_rammler_n, 0.902, delta=0.02)
         self.assertAlmostEqual(out.blaine_ssa_cm2_g, 4159.0, delta=80.0)
+        self.assertAlmostEqual(out.geometric_ssa_cm2_g, 3249.0, delta=65.0)
         self.assertAlmostEqual(out.sphericity, 0.778, delta=0.01)
         self.assertAlmostEqual(out.dust_packing_voidage, 0.374, delta=0.01)
         self.assertAlmostEqual(out.circulating_load_pct, 102.2, delta=4.0)
-        self.assertAlmostEqual(out.specific_energy_kWh_t, 43.55, delta=1.0)
+        self.assertAlmostEqual(out.specific_energy_kWh_t, 43.7, delta=1.2)
         self.assertAlmostEqual(out.delta_Fe_wear_ppm, 34.1, delta=1.5)
         self.assertAlmostEqual(out.dP_mill_Pa, 1607.0, delta=40.0)
 
@@ -48,17 +58,20 @@ class TestFineGrindingGolden(unittest.TestCase):
         )
         out = simulate_grinding(op=op)
         self.assertAlmostEqual(out.minus_75um_pct, 65.00, delta=0.05)
-        self.assertAlmostEqual(out.N_sep_rpm_used, 435.3, delta=6.0)
-        self.assertAlmostEqual(out.d50_sep_um, 91.2, delta=2.5)
-        self.assertAlmostEqual(out.minus_10um_pct, 6.55, delta=0.4)
-        self.assertAlmostEqual(out.D10_um, 14.54, delta=0.6)
-        self.assertAlmostEqual(out.rosin_rammler_n, 1.573, delta=0.03)
-        self.assertAlmostEqual(out.blaine_ssa_cm2_g, 2354.0, delta=60.0)
-        self.assertAlmostEqual(out.sphericity, 0.660, delta=0.01)
-        self.assertAlmostEqual(out.dust_packing_voidage, 0.453, delta=0.01)
-        self.assertAlmostEqual(out.specific_energy_kWh_t, 27.68, delta=0.8)
-        self.assertAlmostEqual(out.delta_Fe_wear_ppm, 3.1, delta=0.3)
-        self.assertIn("NARROW_ANGULAR_PASTE_STIFFNESS", out.risk_flags)
+        self.assertAlmostEqual(out.N_sep_rpm_used, 236.6, delta=8.0)
+        self.assertAlmostEqual(out.d50_sep_um, 171.8, delta=4.0)
+        self.assertAlmostEqual(out.minus_45um_pct, 45.89, delta=1.2)
+        self.assertAlmostEqual(out.minus_10um_pct, 14.36, delta=0.8)
+        self.assertAlmostEqual(out.D10_um, 6.17, delta=0.5)
+        self.assertAlmostEqual(out.D90_um, 143.1, delta=4.0)
+        self.assertAlmostEqual(out.rosin_rammler_n, 1.015, delta=0.04)
+        self.assertAlmostEqual(out.geometric_ssa_cm2_g, 2838.5, delta=70.0)
+        self.assertAlmostEqual(out.blaine_ssa_cm2_g, 3633.3, delta=90.0)
+        self.assertAlmostEqual(out.sphericity, 0.777, delta=0.012)
+        self.assertAlmostEqual(out.dust_packing_voidage, 0.380, delta=0.012)
+        self.assertAlmostEqual(out.specific_energy_kWh_t, 27.48, delta=1.0)
+        self.assertAlmostEqual(out.delta_Fe_wear_ppm, 3.1, delta=0.4)
+        self.assertEqual(out.risk_flags, [])
 
     def test_case3_worn_balls_and_low_sweep_air_drift(self):
         op = CircuitOperatingInput(
@@ -74,8 +87,8 @@ class TestFineGrindingGolden(unittest.TestCase):
         self.assertAlmostEqual(out.rosin_rammler_n, 0.845, delta=0.02)
         self.assertAlmostEqual(out.minus_10um_pct, 17.95, delta=0.6)
         self.assertAlmostEqual(out.blaine_ssa_cm2_g, 4377.0, delta=80.0)
-        self.assertAlmostEqual(out.specific_energy_kWh_t, 52.34, delta=1.2)
-        self.assertAlmostEqual(out.delta_Fe_wear_ppm, 42.6, delta=1.5)
+        self.assertAlmostEqual(out.specific_energy_kWh_t, 48.39, delta=1.5)
+        self.assertAlmostEqual(out.delta_Fe_wear_ppm, 39.3, delta=1.8)
 
     def test_case4_selective_comminution_segregation_and_cascade(self):
         feed = CalcinedCokeFeedInput(

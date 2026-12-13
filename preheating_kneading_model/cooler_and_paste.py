@@ -9,6 +9,7 @@ from .pitch_rheology import (
     clip_val,
     compute_beta_resin,
     compute_pitch_viscosity_curve,
+    get_vft_parameters_and_status,
     pitch_viscosity_model,
 )
 from .preheater_thermal import solve_preheater_thermal_lag
@@ -83,6 +84,7 @@ def simulate_preheating_kneading(
         1.05,
     )
 
+    _, vft_B, vft_T0, visc_est, visc_label = get_vft_parameters_and_status(sp_eff, pitch)
     curve_T, curve_mPa = compute_pitch_viscosity_curve(sp_eff, pitch)
     visc_160 = pitch_viscosity_model(160.0, sp_eff, pitch) * 1000.0
     visc_180 = pitch_viscosity_model(180.0, sp_eff, pitch) * 1000.0
@@ -151,4 +153,8 @@ def simulate_preheating_kneading(
         batch_cycle_time_min=round(float(km["batch_cycle_time_min"]), 1),
         kneader_throughput_t_h=round(float(km["kneader_throughput_t_h"]), 2),
         dry_mix_lag_after_C=round(float(km["dry_mix_lag_after_C"]), 2),
+        viscosity_is_estimated=visc_est,
+        viscosity_model_label=visc_label,
+        vft_T0_C=round(vft_T0, 2),
+        vft_B_K=round(vft_B, 1),
     )

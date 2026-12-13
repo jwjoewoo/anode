@@ -59,4 +59,6 @@ def simulate_green_cooling(
         stack_creep_slump_mm=round(th["slump_stack_mm"], 2),
         total_dimensional_slump_mm=round(total_slump, 2),
         risk_flags=risk_flags,
+        max_quench_stress_MPa=round(float(th["max_stress_MPa"]), 3),
+        glassy_tensile_strength_MPa=round(float(th["sigma_t_MPa"]), 3),
     )
