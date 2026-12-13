@@ -133,6 +133,7 @@
                   <label>平均粒径(mm)<input type="number" step="0.5" data-path="green_coke.d_p_mean_mm" /></label>
                   <label>&lt;1mm粉焦率(%)<input type="number" step="1" data-path="green_coke.fines_lt_1mm_pct" /></label>
                   <label>HGI 易磨指数<input type="number" step="2" data-path="green_coke.HGI" /></label>
+                  <label>弹丸焦含量(%)<input type="number" step="1" min="0" max="60" data-path="green_coke.shot_coke_pct" /></label>
                 </div>
               </div>
 
@@ -177,6 +178,10 @@
                   <label>Na (ppm)<input type="number" step="10" data-path="purchased_cpc.Na_out_ppm" /></label>
                   <label>Ca (ppm)<input type="number" step="10" data-path="purchased_cpc.Ca_out_ppm" /></label>
                   <label>Fe (ppm)<input type="number" step="10" data-path="purchased_cpc.Fe_out_ppm" /></label>
+                  <label>Si (ppm)<input type="number" step="10" data-path="purchased_cpc.Si_out_ppm" /></label>
+                  <label>振实密度 VBD(g/cm³)<input type="number" step="0.01" data-path="purchased_cpc.rho_vbd_g_cm3" placeholder="留空按气孔推算" /></label>
+                  <label>弹丸焦含量(%)<input type="number" step="1" min="0" max="60" data-path="purchased_cpc.shot_coke_pct" /></label>
+                  <label>煅后焦 CTE(10⁻⁶/K)<input type="number" step="0.05" data-path="purchased_cpc.coke_cte_1e6_K" placeholder="留空自动推算" /></label>
                 </div>
               </div>
             </div>
@@ -317,11 +322,19 @@
                 <label>原生 QI(%)<input type="number" step="0.5" data-path="pitch.QI_wt_pct" /></label>
                 <label>中间相 QI(%)<input type="number" step="0.2" data-path="pitch.mesophase_QI_wt_pct" /></label>
                 <label>残炭结焦值(%)<input type="number" step="0.5" data-path="pitch.coking_value_wt_pct" /></label>
+                <label>结焦值测定方法
+                  <select data-path="pitch.coking_value_method">
+                    <option value="GB_T_8727_Conradson">GB/T 8727 康氏法 (原位系数1.06–1.10)</option>
+                    <option value="ISO_6998_Alcan">ISO 6998 Alcan法 (原位系数1.03–1.06)</option>
+                    <option value="GB_T_268_Crucible">GB/T 268 坩埚法 (原位系数1.07–1.12)</option>
+                  </select>
+                </label>
                 <label>喷洒油温(°C)<input type="number" step="2" data-path="pitch.T_pitch_spray_C" /></label>
                 <label>沥青灰分(%)<input type="number" step="0.02" data-path="pitch.Ash_wt_pct" /></label>
                 <label>沥青硫分 S(%)<input type="number" step="0.05" data-path="pitch.S_wt_pct" /></label>
                 <label>沥青 Na(ppm)<input type="number" step="10" data-path="pitch.Na_ppm" /></label>
                 <label>沥青 Fe(ppm)<input type="number" step="10" data-path="pitch.Fe_ppm" /></label>
+                <label>沥青 Si(ppm)<input type="number" step="5" data-path="pitch.Si_ppm" /></label>
                 <label>沥青密度(g/cm³)<input type="number" step="0.01" data-path="pitch.rho_pitch_solid_g_cm3" /></label>
               </div>
               <div id="labViscosityFields" class="grid-3 hidden" style="margin-top:8px;">
@@ -349,14 +362,6 @@
                   <label>装料填充率(0.3–0.9)<input type="number" step="0.02" data-path="kneader_cooler.fill_degree" /></label>
                   <label>锅体夹套温(°C)<input type="number" step="2" data-path="kneader_cooler.T_jacket_C" /></label>
                 </div>
-              </div>
-
-              <div id="contKneaderFields" class="grid-3 hidden">
-                <label>连续停留时间(min)<input type="number" step="0.5" data-path="kneader_cooler.tau_knead_min" placeholder="默认按机型" /></label>
-                <label>主轴转速(rpm)<input type="number" step="2" data-path="kneader_cooler.N_shaft_rpm" /></label>
-                <label>强力转子线速(m/s)<input type="number" step="1" data-path="kneader_cooler.v_rotor_tip_m_s" /></label>
-                <label>填充度(0.3–0.95)<input type="number" step="0.02" data-path="kneader_cooler.fill_degree" /></label>
-                <label>夹套温度(°C)<input type="number" step="2" data-path="kneader_cooler.T_jacket_C" placeholder="默认按机型" /></label>
               </div>
 
               <div class="grid-3" style="margin-top:8px;">
@@ -419,6 +424,12 @@
                 <label>库区堆存(h)<input type="number" step="4" data-path="green_cooling.t_storage_yard_h" /></label>
                 <label>库区湿度 RH(%)<input type="number" step="5" data-path="green_cooling.RH_storage_pct" /></label>
                 <label>堆垛层数(1–5)<input type="number" step="1" min="1" max="5" data-path="green_cooling.stack_layers" /></label>
+                <label>GABD 测量工位
+                  <select data-path="green_cooling.gabd_measurement_point">
+                    <option value="pre_cooling">入冷却前干态 (默认)</option>
+                    <option value="post_cooling">冷却后测量 (自动扣水)</option>
+                  </select>
+                </label>
               </div>
             </div>
           </div>
@@ -513,15 +524,19 @@
             </div>
 
             <div class="card-box" style="margin-top:12px;">
-              <h3>成品阳极关键理化指标 vs. YS/T 285 行业底线</h3>
+              <div class="section-title-row">
+                <h3>成品阳极关键理化判定表（含经验式 90% 置信区间 · 限值可在线编辑）</h3>
+                <button id="btnResetSpecs" class="btn btn-xs btn-outline">恢复默认判定限值</button>
+              </div>
               <div class="table-wrap">
                 <table class="data-table" id="qualitySpecTable">
                   <thead>
                     <tr>
                       <th>指标名称</th>
-                      <th class="num">预测值</th>
+                      <th class="num">预测点值 [90% 置信区间]</th>
                       <th>单位</th>
-                      <th>YS/T 285 判定限值</th>
+                      <th>性质 / 置信度</th>
+                      <th>可编辑判定限值</th>
                       <th>状态</th>
                       <th class="num">较基线 Delta</th>
                     </tr>
@@ -529,6 +544,11 @@
                   <tbody></tbody>
                 </table>
               </div>
+            </div>
+
+            <div class="card-box" style="margin-top:12px;">
+              <h3>新增热学-力学性能与熟块微晶指标（含经验关联式 90% 置信区间）</h3>
+              <div id="thermoMechGrid" class="chem-grid"></div>
             </div>
           </div>
 
@@ -795,7 +815,7 @@
     <section class="kb-workspace hidden" id="kbWorkspace">
       <aside class="panel kb-sidebar">
         <div class="kb-sidebar-head">
-          <h3>机理模型知识库 (11章)</h3>
+          <h3>机理模型知识库 (12章)</h3>
           <input type="text" id="kbSearchInput" class="kb-search" placeholder="搜索机理、公式、参数或风险码..." />
           <div class="kb-filter-row" id="kbFilterRow">
             <button class="kb-filter-btn active" data-cat="all">全部</button>

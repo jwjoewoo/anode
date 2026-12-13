@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Dict, List
 import numpy as np
 
-from .properties import clip_val
+from .properties import clip_val, compute_oti
 from .schemas import CalcinedCokeOutput, FurnaceGeometryInput, GreenCokeInput, OperatingInput
 
 
@@ -75,8 +75,11 @@ def build_calciner_output(
     eps_mean = float(np.sum(W * eps_all))
     porosity_pct = 100.0 * eps_mean
     rho_apparent = float(np.sum(W * (1.0 - eps_all) * rho_all))
-    rho_vbd = 0.53 * rho_apparent
+    shot_frac = clip_val(coke.shot_coke_pct / 100.0, 0.0, 0.60)
+    rho_vbd = 0.53 * rho_apparent * (1.0 + 0.04 * shot_frac)
     binder_demand_delta = 18.0 * (eps_mean - 0.195)
+    oti_used = compute_oti(coke)
+    coke_cte = clip_val(3.75 - 0.55 * (oti_used - 0.65) + 1.80 * shot_frac, 2.40, 6.20)
 
     Lc_mean = float(np.sum(W * Lc_all))
     Lc_core = float(s0["Lc"][0])
@@ -158,6 +161,8 @@ def build_calciner_output(
         risk_flags.append("WALL_FOULING_SEVERE")
     if T_dis_mean > 200.0:
         risk_flags.append("HOT_DISCHARGE_OXIDATION")
+    if coke.shot_coke_pct >= 15.0:
+        risk_flags.append("HIGH_SHOT_COKE_CTE_RISK")
 
     return CalcinedCokeOutput(
         rho_true_mean_g_cm3=round(rho_mean, 5),
@@ -206,4 +211,6 @@ def build_calciner_output(
             "T_heat_exit_x": [round(float(v), 2) for v in s0["T_heat_exit_C"]],
         },
         risk_flags=risk_flags,
+        shot_coke_pct=round(coke.shot_coke_pct, 2),
+        coke_cte_1e6_K=round(coke_cte, 3),
     )

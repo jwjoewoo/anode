@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from batch_statistics import (
     EconomicConfig,
     MECHANISTIC_PRESETS,
+    PARAMETER_PROVENANCE_LEDGER,
     RISK_FLAG_GLOSSARY,
     YS_285_BATCH_SPECS,
     compare_mechanistic_scenarios,
@@ -113,6 +114,7 @@ class AnodeRequestHandler(BaseHTTPRequestHandler):
                     "default_correlations": _to_json_safe(default_industrial_correlations()),
                     "default_qc_config": _to_json_safe(qc_config_from_dict(None)),
                     "risk_glossary": RISK_FLAG_GLOSSARY,
+                    "provenance_ledger": PARAMETER_PROVENANCE_LEDGER,
                     "initial_result": serialize_full_chain_result(init_res),
                     "initial_economics": init_econ,
                 })

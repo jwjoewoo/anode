@@ -143,7 +143,48 @@ def compute_baking_mechanics_and_quality(
         14.0,
         65.0,
     )
-    flex_MPa = 0.235 * comp_MPa * (1.0 - 0.10 * min(crack_idx, 1.8))
+    shot_frac = clip_val(up.shot_coke_pct / 100.0, 0.0, 0.60)
+    f_shot_bond = 1.0 - 0.14 * shot_frac
+    flex_MPa = 0.235 * comp_MPa * (1.0 - 0.10 * min(crack_idx, 1.8)) * f_shot_bond
+
+    # P3 Baked Thermomechanical & Crystallite Properties:
+    # 1. CTE (20-300 C, 10^-6 /K): volume mix of aggregate coke CTE & binder coke CTE + shot-coke & pore accommodation
+    alpha_agg = (
+        float(up.coke_cte_1e6_K)
+        if up.coke_cte_1e6_K is not None
+        else (3.75 + 1.80 * shot_frac)
+    )
+    alpha_bind = 4.85 - 0.45 * clip_val((ebt - 1050.0) / 150.0, 0.0, 1.2)
+    alpha_solid = (1.0 - phi_bind_vol) * alpha_agg + phi_bind_vol * alpha_bind
+    cte_1e6 = clip_val(
+        alpha_solid * (1.0 - 0.14 * (eps_baked - 0.245)) + op.cte_offset_1e6_K,
+        2.60,
+        6.80,
+    )
+
+    # 2. Room-temperature Thermal Conductivity (W / (m.K)): inverse proportionality to electrical resistivity
+    k_th_W_mK = clip_val(op.thermal_cond_scale * (215.0 / max(res_uohm, 25.0) + 0.35), 1.5, 9.0)
+
+    # 3. Young's Elastic Modulus (GPa): E = E0 * (1 - eps)^n * bond & crack damage factor
+    E_GPa = clip_val(
+        op.modulus_E0_GPa
+        * ((1.0 - eps_baked) ** 2.15)
+        * ((up.bond_anchor_pct / 90.0) ** 0.35)
+        * (1.0 - 0.16 * min(crack_idx, 2.2)),
+        2.5,
+        22.0,
+    )
+
+    # 4. Hasselman Thermal Shock Resistance parameter R = sigma_t * (1 - nu) * k / (E * alpha)  [W/m]
+    nu_baked = 0.18
+    sigma_t_baked_MPa = 0.58 * flex_MPa
+    thermal_shock_R_W_m = (
+        1000.0 * sigma_t_baked_MPa * (1.0 - nu_baked) * k_th_W_mK / max(E_GPa * cte_1e6, 1e-6)
+    )
+
+    # 5. Baked anode mass-weighted mean crystallite height Lc (nm)
+    Lc_agg_baked = max(up.Lc_agg_nm, 1.22 + 1.95 / (1.0 + math.exp(-(ebt - 1150.0) / 105.0)))
+    baked_Lc_nm = (1.0 - w_binder) * Lc_agg_baked + w_binder * Lc_binder
 
     dLc_gap = max(0.0, up.Lc_agg_nm - Lc_binder)
     na_eff = 0.45 * up.Na_blend_ppm + 0.55 * up.Na_matrix_ppm + 0.35 * up.skin_salt_ppm
@@ -198,4 +239,9 @@ def compute_baking_mechanics_and_quality(
         "air_res": air_res,
         "air_dust": air_dust,
         "crack_idx": crack_idx,
+        "cte_1e6": cte_1e6,
+        "k_th_W_mK": k_th_W_mK,
+        "E_GPa": E_GPa,
+        "thermal_shock_R_W_m": thermal_shock_R_W_m,
+        "baked_Lc_nm": baked_Lc_nm,
     }

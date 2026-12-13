@@ -15,6 +15,8 @@ import { KB_CHAPTERS } from "/kb_data.js";
 const state = {
   presets: {},
   specs: [],
+  defaultSpecs: [],
+  provenanceLedger: [],
   riskGlossary: {},
   config: null,
   economicsConfig: null,
@@ -92,7 +94,8 @@ function updateDynamicSectionVisibility() {
 
   const isBatchKneader = state.config.kneader_cooler.kneader_type === "batch_sigma_kneader";
   document.getElementById("batchKneaderFields").classList.toggle("hidden", !isBatchKneader);
-  document.getElementById("contKneaderFields").classList.toggle("hidden", isBatchKneader);
+  const contEl = document.getElementById("contKneaderFields");
+  if (contEl) contEl.classList.toggle("hidden", isBatchKneader);
 }
 
 function updateRecipeLabels() {
@@ -289,6 +292,7 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
     ["熟块 V", `${fmtC(chem.V_ppm, 0)} ppm`],
     ["熟块 Ni", `${fmtC(chem.Ni_ppm, 0)} ppm`],
     ["熟块 Fe", `${fmtC(chem.Fe_ppm, 0)} ppm`],
+    ["熟块 Si", `${fmtC(chem.Si_ppm, 0)} ppm`],
     ["熟块 F", `${fmtC(chem.F_ppm, 0)} ppm`],
     ["入炉残余水", `${s07.moisture_into_baking_wt_pct.toFixed(3)}%`],
   ];
@@ -310,16 +314,26 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
       .join("");
   }
 
-  document.querySelector("#qualitySpecTable tbody").innerHTML = state.specs
-    .map((sp) => {
+  const ciMap = res.output_confidence || {};
+  const specTbody = document.querySelector("#qualitySpecTable tbody");
+  specTbody.innerHTML = state.specs
+    .map((sp, idx) => {
       const val = k[sp.key];
       const st = checkSpecStatus(sp.key, val);
-      const limStr =
-        sp.min_val !== null && sp.min_val !== undefined
-          ? `≥ ${sp.min_val}`
-          : sp.max_val !== null && sp.max_val !== undefined
-            ? `≤ ${sp.max_val}`
-            : "--";
+      const dec = sp.key.includes("babd") || sp.key.includes("lamination") ? 4 : 2;
+      const ci = ciMap[sp.key];
+      const ciHtml = ci
+        ? `<span class="ci-band">[${Number(ci.ci_low).toFixed(dec)} ~ ${Number(ci.ci_high).toFixed(dec)}]</span>`
+        : "";
+      const provHtml = ci
+        ? `<span class="prov-tag" title="来源: ${escapeHtml(ci.source)}">${escapeHtml(ci.nature)} · 置信:${escapeHtml(ci.confidence)}</span>`
+        : "--";
+      let limInputHtml = "--";
+      if (sp.min_val !== null && sp.min_val !== undefined) {
+        limInputHtml = `<span class="spec-lim-wrap">≥ <input type="number" step="any" class="spec-lim-input" data-spec-idx="${idx}" data-spec-dir="min" value="${sp.min_val}" /></span>`;
+      } else if (sp.max_val !== null && sp.max_val !== undefined) {
+        limInputHtml = `<span class="spec-lim-wrap">≤ <input type="number" step="any" class="spec-lim-input" data-spec-idx="${idx}" data-spec-dir="max" value="${sp.max_val}" /></span>`;
+      }
       let dCell = "--";
       if (dMap && dMap[sp.key] !== undefined) {
         const dv = dMap[sp.key];
@@ -328,14 +342,48 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
       }
       return `<tr>
         <td>${sp.name}</td>
-        <td class="num"><strong>${Number(val).toFixed(sp.key.includes("babd") || sp.key.includes("lamination") ? 4 : 2)}</strong></td>
+        <td class="num"><strong>${Number(val).toFixed(dec)}</strong>${ciHtml}</td>
         <td>${sp.unit}</td>
-        <td>${limStr}</td>
+        <td>${provHtml}</td>
+        <td>${limInputHtml}</td>
         <td><span class="status-tag ${st === "pass" ? "tag-pass" : "tag-fail"}">${st === "pass" ? "合格" : "超标"}</span></td>
         <td class="num">${dCell}</td>
       </tr>`;
     })
     .join("");
+
+  specTbody.querySelectorAll(".spec-lim-input").forEach((inp) => {
+    inp.addEventListener("change", (e) => {
+      const idx = Number(e.target.dataset.specIdx);
+      const dir = e.target.dataset.specDir;
+      const num = Number(e.target.value);
+      if (Number.isNaN(num)) return;
+      if (dir === "min") state.specs[idx].min_val = num;
+      else state.specs[idx].max_val = num;
+      renderAllSingle(state.result, state.economics, comparison, null);
+    });
+  });
+
+  // P3 Thermomechanical & Crystallite Performance Grid with 90% CIs
+  const tmEl = document.getElementById("thermoMechGrid");
+  if (tmEl) {
+    const fmtCi = (key, val, dec, unit) => {
+      const ci = ciMap[key];
+      const band = ci ? `<span class="ci-band">90%区间 [${Number(ci.ci_low).toFixed(dec)}–${Number(ci.ci_high).toFixed(dec)}] · ${ci.nature}(${ci.confidence})</span>` : "";
+      return `${Number(val).toFixed(dec)} ${unit}${band}`;
+    };
+    const tmItems = [
+      ["热膨胀系数 CTE (20–300°C)", fmtCi("cte_20_300C_1e6_K", s08.cte_20_300C_1e6_K ?? 3.85, 2, "×10⁻⁶/K")],
+      ["室温热导率 k", fmtCi("thermal_conductivity_W_mK", s08.thermal_conductivity_W_mK ?? 4.3, 2, "W/(m·K)")],
+      ["静态弹性模量 E", fmtCi("elastic_modulus_GPa", s08.elastic_modulus_GPa ?? 10.9, 2, "GPa")],
+      ["抗热震参数 R", fmtCi("thermal_shock_R_W_m", s08.thermal_shock_R_W_m ?? 490, 0, "W/m")],
+      ["熟块平均微晶 Lc", fmtCi("baked_Lc_nm", s08.baked_Lc_nm ?? 2.63, 3, "nm")],
+      ["煅后焦 VBD / 弹丸焦", `${s01.rho_vbd_g_cm3.toFixed(3)} g/cm³ / ${(s01.shot_coke_pct || 0).toFixed(1)}%<span class="ci-band">煅后焦 CTE ${(s01.coke_cte_1e6_K || 3.75).toFixed(2)}×10⁻⁶/K</span>`],
+    ];
+    tmEl.innerHTML = tmItems
+      .map(([ck, cv]) => `<div class="chem-item"><div class="ck">${ck}</div><div class="cv">${cv}</div></div>`)
+      .join("");
+  }
 
   // Tab 2: Profiles
   const isPurchased = res.coke_source_mode === "purchased_cpc";
@@ -354,8 +402,11 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   document.getElementById("formingProfilePill").textContent = `底 ${s06.density_bottom_g_cm3.toFixed(4)} / 谷 ${s06.density_saddle_min_g_cm3.toFixed(4)} / 顶 ${s06.density_top_g_cm3.toFixed(4)} | 总孔 ${s06.green_total_porosity_pct.toFixed(1)}% (粒间 ${interPor}%)`;
   renderVerticalDensitySaddle(document.getElementById("saddleChartContainer"), s06);
 
+  const gabdPt = s07.gabd_measurement_point_used === "post_cooling"
+    ? `冷却后测量 (自动扣水 ${(s07.water_deducted_for_gabd_kg || 0).toFixed(2)} kg/块 → 干基 ${(s07.gabd_dry_post_cool_g_cm3 || s07.gabd_measured_pre_cool_g_cm3).toFixed(4)} g/cm³)`
+    : `入冷却前干态实测 (${s07.gabd_measured_pre_cool_g_cm3.toFixed(4)} g/cm³)`;
   document.getElementById("coolingDiagnosticBox").innerHTML = `
-    <div class="smelter-row"><span>入水前干态实测 GABD (物理不变量)</span><strong>${s07.gabd_measured_pre_cool_g_cm3.toFixed(4)} g/cm³</strong></div>
+    <div class="smelter-row"><span>生坯 GABD 测量工位与采用值</span><strong>${gabdPt}</strong></div>
     <div class="smelter-row"><span>生坯总孔隙率(真密度) / 颗粒间孔隙率(表观密度)</span><strong>${s06.green_total_porosity_pct.toFixed(2)}% / ${interPor}%</strong></div>
     <div class="smelter-row"><span>冷却介质与模式</span><strong>${s07.cooling_mode === "water_immersion" ? "水槽浸泡水冷" : "空气冷却"}</strong></div>
     <div class="smelter-row"><span>玻璃化温度以下峰值热拉应力 / 急冷冲击指数</span><strong>${(s07.max_quench_stress_MPa || 0).toFixed(2)} MPa / ${s07.quench_thermal_shock_index.toFixed(3)}</strong></div>
@@ -387,7 +438,8 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
     <div class="smelter-row"><span>排烟系统未燃焦油逃逸量</span><strong>${s08.unburned_tar_slip_kg_per_t.toFixed(2)} kg/t</strong></div>
     <div class="smelter-row"><span>填充料高温氧化烧损</span><strong>${s08.packing_coke_loss_kg_per_t.toFixed(2)} kg/t</strong></div>
     <div class="smelter-row"><span>阳极体积收缩率 (负值为鼓包膨胀)</span><strong>${s08.vol_shrinkage_pct >= 0 ? "+" : ""}${s08.vol_shrinkage_pct.toFixed(2)} %</strong></div>
-    <div class="smelter-row"><span>熟阳极真密度 / 抗折强度</span><strong>${s08.baked_real_density_g_cm3.toFixed(4)} g/cm³ / ${s08.flexural_strength_MPa.toFixed(2)} MPa</strong></div>
+    <div class="smelter-row"><span>熟阳极真密度 / 抗折强度 / 熟块 Lc</span><strong>${s08.baked_real_density_g_cm3.toFixed(4)} g/cm³ / ${s08.flexural_strength_MPa.toFixed(2)} MPa / ${(s08.baked_Lc_nm || 0).toFixed(3)} nm</strong></div>
+    <div class="smelter-row"><span>CTE / 热导率 k / 抗热震 R</span><strong>${(s08.cte_20_300C_1e6_K || 0).toFixed(2)}×10⁻⁶/K / ${(s08.thermal_conductivity_W_mK || 0).toFixed(2)} W/(m·K) / ${(s08.thermal_shock_R_W_m || 0).toFixed(0)} W/m</strong></div>
     <div class="smelter-row"><span>下游铝电解槽估算吨铝净炭耗</span><strong>${s08.net_carbon_kg_t_Al.toFixed(1)} kg-C/t-Al</strong></div>
   `;
 
@@ -763,6 +815,34 @@ function renderKbArticle() {
     ? `<button id="btnKbJump" class="btn btn-primary">${ch.jumpMode === "batch" ? "跳转到批次波动与抽检工作台" : "跳转到对应调参面板"}</button>`
     : "";
 
+  const ledgerBlock = ch.provenanceRows
+    ? `<h3 class="kb-section-title">全平台关键参数与关联式溯源台账 (性质 · 来源 · 置信等级)</h3>
+       <div class="table-wrap">
+         <table class="data-table">
+           <thead>
+             <tr><th>工序</th><th>参数 / 关联式名称</th><th>单位</th><th>典型范围</th><th>默认值</th><th>来源</th><th>性质</th><th>置信度</th><th>工程说明</th></tr>
+           </thead>
+           <tbody>
+             ${ch.provenanceRows
+               .map(
+                 (r) => `<tr>
+                 <td><strong>${escapeHtml(r.stage)}</strong></td>
+                 <td>${escapeHtml(r.name)}</td>
+                 <td>${escapeHtml(r.unit)}</td>
+                 <td>${escapeHtml(r.typical_range)}</td>
+                 <td><code>${escapeHtml(r.default_val)}</code></td>
+                 <td>${escapeHtml(r.source)}</td>
+                 <td><span class="kb-nature-badge ${natureCls(r.nature)}">${escapeHtml(r.nature)}</span></td>
+                 <td><strong>${escapeHtml(r.confidence)}</strong></td>
+                 <td>${escapeHtml(r.notes)}</td>
+               </tr>`
+               )
+               .join("")}
+           </tbody>
+         </table>
+       </div>`
+    : "";
+
   container.innerHTML = `
     <div class="kb-header">
       <div>
@@ -781,6 +861,8 @@ function renderKbArticle() {
       <div class="kb-flow-box"><strong>上游输入依赖 (Upstream)</strong>${escapeHtml(ch.upstream)}</div>
       <div class="kb-flow-box"><strong>下游状态输出 (Downstream)</strong>${escapeHtml(ch.downstream)}</div>
     </div>
+
+    ${ledgerBlock}
 
     <h3 class="kb-section-title">核心控制方程与物理/本构关系</h3>
     ${ch.equations
@@ -899,7 +981,14 @@ function bindEvents() {
         val = el.checked;
       } else if (el.tagName === "SELECT") {
         val = el.value;
-      } else if (el.value === "" && (path.endsWith(".T_jacket_C") || path.endsWith(".tau_knead_min"))) {
+      } else if (
+        el.value === "" &&
+        (path.endsWith(".T_jacket_C") ||
+          path.endsWith(".tau_knead_min") ||
+          path === "grinding_bond_wi_kWh_t" ||
+          path.endsWith(".rho_vbd_g_cm3") ||
+          path.endsWith(".coke_cte_1e6_K"))
+      ) {
         val = null;
       } else {
         val = Number(el.value);
@@ -954,6 +1043,18 @@ function bindEvents() {
       runSingleSimulation();
     }
   });
+
+  // Reset editable spec table to defaults
+  const btnResetSpecs = document.getElementById("btnResetSpecs");
+  if (btnResetSpecs) {
+    btnResetSpecs.addEventListener("click", () => {
+      state.specs = cloneJson(state.defaultSpecs);
+      if (state.result && state.economics) {
+        renderAllSingle(state.result, state.economics, null, null);
+      }
+      showBanner("已恢复默认质量判定限值。", false);
+    });
+  }
 
   // Baseline lock/unlock
   document.getElementById("btnBaseline").addEventListener("click", (e) => {
@@ -1038,6 +1139,8 @@ async function init() {
   const data = await resp.json();
   state.presets = data.presets;
   state.specs = data.specs;
+  state.defaultSpecs = cloneJson(data.specs);
+  state.provenanceLedger = data.provenance_ledger || [];
   state.riskGlossary = data.risk_glossary;
   state.config = data.default_config;
   state.economicsConfig = data.default_economics;

@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from .chain_runner import FullChainConfig, FullChainResult, run_full_chain
+from .provenance import PARAMETER_PROVENANCE_LEDGER
 from .distributions import (
     CorrelationPair,
     ParameterUncertainty,
@@ -66,6 +67,7 @@ RISK_FLAG_GLOSSARY: Dict[str, Dict[str, str]] = {
     "HIGH_S_PUFFING_ALERT": {"level": "warn", "title": "高硫焦脱硫爆米花膨胀", "advice": "高硫生焦热解暴胀导致微孔剧增与颗粒松散，建议混配低硫焦并提高沥青配比。"},
     "WALL_FOULING_SEVERE": {"level": "warn", "title": "冷却水套结垢热阻偏高", "advice": "排料温度偏高或水套软测量结垢热阻异常，需安排水套酸洗或阻垢巡检。"},
     "HOT_DISCHARGE_OXIDATION": {"level": "fail", "title": "排料过热导致空气烧损", "advice": "出罐温度过高易引起煅后焦二次烧损与皮带损伤，应加大冷却水流量。"},
+    "HIGH_SHOT_COKE_CTE_RISK": {"level": "warn", "title": "原料弹丸焦含量偏高（高CTE预警）", "advice": "弹丸焦呈各向同性球状镶嵌结构，显著推高阳极热膨胀系数CTE并削弱沥青机械咬合，建议控制掺配比例 <15%。"},
     # Stage 02: Grinding
     "ULTRAFINE_OVERGRINDING_RISK": {"level": "warn", "title": "<10 μm 超细粉过磨风险", "advice": "过细粉体大幅推高糊料比表面积与沥青需用量，可略降选粉机转速或改用立磨。"},
     "NARROW_ANGULAR_PASTE_STIFFNESS": {"level": "warn", "title": "窄粒级多棱角糊料发僵", "advice": "立磨颗粒较尖锐且分布窄，需关注混捏剪切分散及适当上调成型激振力。"},
@@ -123,6 +125,7 @@ RISK_FLAG_GLOSSARY: Dict[str, Dict[str, str]] = {
     "TOP_LAYER_UNDERBAKING_AND_AIR_BURN": {"level": "fail", "title": "料箱顶层欠焙烧与氧化烧损", "advice": "顶层覆盖料过薄叠加火道负压漏冷风，使顶块实测EBT严重偏低且填充料大量氧化损耗。"},
     "LOW_DRAFT_TAR_FOULING_AND_FUEL_PENALTY": {"level": "fail", "title": "火道低负压焦油逃逸与燃气暴增", "advice": "排烟负压不足导致挥发分无法吸入火道自燃，既污染排烟系统又大幅推高天然气单耗。"},
     "SELECTIVE_MATRIX_DUSTING_HIGH_NET_CARBON": {"level": "warn", "title": "基质选择性掉渣推高吨铝净耗", "advice": "残极钠或硫/铁催化叠加基质过烧，CO₂反应掉了大量胶结基质导致掉渣率与吨铝炭耗飙升。"},
+    "HIGH_CTE_THERMAL_SHOCK_CRACK_RISK": {"level": "warn", "title": "成品高CTE / 低抗热震因子风险", "advice": "阳极CTE偏高(>4.45×10⁻⁶/K)或抗热震参数R偏低(<330 W/m)，冷阳极下电解槽时易发生热震掉角或纵裂，建议降低弹丸焦比例。"},
 }
 
 
@@ -154,6 +157,8 @@ _OPTIONAL_NUMERIC_FIELDS = (
     "tau_knead_min",
     "grinding_bond_wi_kWh_t",
     "bond_work_index_kWh_t",
+    "rho_vbd_g_cm3",
+    "coke_cte_1e6_K",
 )
 
 

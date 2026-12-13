@@ -13,6 +13,10 @@ from .distributions import (
     default_industrial_uncertainties,
     sample_lhs_configs,
 )
+from .provenance import (
+    PARAMETER_PROVENANCE_LEDGER,
+    compute_output_confidence_intervals,
+)
 from .stats_engine import (
     BatchSimulationReport,
     PopulationMetricStats,
@@ -51,6 +55,8 @@ __all__ = [
     "default_industrial_uncertainties",
     "default_industrial_correlations",
     "sample_lhs_configs",
+    "PARAMETER_PROVENANCE_LEDGER",
+    "compute_output_confidence_intervals",
     "YS285SpecLimit",
     "YS_285_BATCH_SPECS",
     "QCSamplingConfig",

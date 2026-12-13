@@ -21,6 +21,22 @@ def simulate_green_cooling(
     dSP_skin_ox = clip_val(0.022 * pah_loss, 0.0, 12.0)
     total_slump = block.hot_demold_slump_mm + th["slump_cool_mm"] + th["slump_stack_mm"]
 
+    # Post-cooling vs pre-cooling GABD measurement:
+    # Cold dry volume contracts slightly from T_demold (~150 C) to yard ambient (~25-35 C);
+    # when measured post-cooling, absorbed residual water mass is automatically deducted.
+    gabd_pre = block.gabd_measured_pre_cool_g_cm3
+    dT_cold = max(0.0, block.T_demold_C - proc.T_yard_ambient_C)
+    vol_contract_frac = clip_val(3.0 * 11.5e-6 * dT_cold, 0.0, 0.012)
+    gabd_post_dry = gabd_pre / (1.0 - vol_contract_frac)
+    w_res_frac = imb["w_into_baking_pct"] / 100.0
+    gabd_post_wet_app = gabd_post_dry * (1.0 + w_res_frac)
+    if proc.gabd_measurement_point == "post_cooling":
+        water_deducted_kg = max(0.0, imb["wet_mass_kg"] - block.green_block_dry_mass_kg)
+        gabd_eff_dry = gabd_post_dry
+    else:
+        water_deducted_kg = 0.0
+        gabd_eff_dry = gabd_pre
+
     risk_flags: List[str] = []
     if imb["w_uptake_raw_pct"] > 1.5:
         risk_flags.append("UNDERPITCHED_OPEN_PORE_WATER_SPONGE")
@@ -61,4 +77,9 @@ def simulate_green_cooling(
         risk_flags=risk_flags,
         max_quench_stress_MPa=round(float(th["max_stress_MPa"]), 3),
         glassy_tensile_strength_MPa=round(float(th["sigma_t_MPa"]), 3),
+        gabd_measurement_point_used=proc.gabd_measurement_point,
+        gabd_wet_apparent_post_cool_g_cm3=round(gabd_post_wet_app, 4),
+        gabd_dry_post_cool_g_cm3=round(gabd_post_dry, 4),
+        water_deducted_for_gabd_kg=round(water_deducted_kg, 2),
+        gabd_effective_dry_g_cm3=round(gabd_eff_dry, 4),
     )

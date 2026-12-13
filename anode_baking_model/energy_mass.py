@@ -59,6 +59,8 @@ def simulate_anode_baking(
         risk_flags.append("LOW_DRAFT_TAR_FOULING_AND_FUEL_PENALTY")
     if mq["co2_dust"] > 3.0 or net_C > 410.0:
         risk_flags.append("SELECTIVE_MATRIX_DUSTING_HIGH_NET_CARBON")
+    if mq["cte_1e6"] > 4.45 or mq["thermal_shock_R_W_m"] < 330.0:
+        risk_flags.append("HIGH_CTE_THERMAL_SHOCK_CRACK_RISK")
 
     return BakedAnodeOutput(
         EBT_C=round(float(pde["EBT_C"]), 1),
@@ -102,4 +104,9 @@ def simulate_anode_baking(
         rho_binder_coke_uOhm_m=round(mq["rho_s_bind"], 2),
         Lc_binder_coke_nm=round(mq["Lc_binder"], 3),
         max_baking_thermal_stress_MPa=round(mq["max_th_stress_MPa"], 3),
+        cte_20_300C_1e6_K=round(mq["cte_1e6"], 3),
+        thermal_conductivity_W_mK=round(mq["k_th_W_mK"], 3),
+        elastic_modulus_GPa=round(mq["E_GPa"], 2),
+        thermal_shock_R_W_m=round(mq["thermal_shock_R_W_m"], 1),
+        baked_Lc_nm=round(mq["baked_Lc_nm"], 3),
     )

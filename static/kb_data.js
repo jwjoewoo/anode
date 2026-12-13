@@ -58,7 +58,8 @@ export const KB_CHAPTERS = [
       { name: "比电阻 (电阻率)", unit: "μΩ·m", threshold: "≤ 60.0 (优选 ≤ 55)", meaning: "炭块压降 ΔV = Δρ·J·L；按 J = 0.80 A/cm²、L = 0.40 m，每升高 1 μΩ·m 约增 3.2 mV、约 10 kWh/t-Al" },
       { name: "CO₂ / 空气反应性残余率", unit: "%", threshold: "CO₂ ≥ 83% · Air ≥ 75%", meaning: "表征晶型微晶匹配度及 Na/V/Ni/Fe/Ca 催化选择性掉渣损失" },
       { name: "估算吨铝净炭耗", unit: "kg-C/t-Al", threshold: "≤ 410 kg/t-Al", meaning: "耦合电化学当量 (334)、过量消耗、CO₂ 掉渣与空气烧损的最终指标；毛耗 = 净耗 / (1 - 残极率)" },
-      { name: "熟块灰分 / S / Na / Ca / V / Ni / Fe / F", unit: "% / ppm", threshold: "-", meaning: "元素质量平衡：骨料（含熟碎中残极 β）+ 沥青，除以焙烧后质量；非挥发元素全部保留，沥青 S 按结焦率保留，F 按保留系数（默认 1.0，上限）" },
+      { name: "熟块灰分 / S / Na / Ca / V / Ni / Fe / Si / F", unit: "% / ppm", threshold: "-", meaning: "九项元素质量平衡：骨料（含熟碎中残极 β）+ 沥青，除以焙烧后质量；非挥发元素全部保留，沥青 S 按结焦率保留，F 按保留系数（默认 1.0，上限）" },
+      { name: "CTE / 热导率 k / 弹性模量 E / 抗热震参数 R", unit: "10⁻⁶/K · W/(m·K) · GPa · W/m", threshold: "CTE ≤ 4.4 · R ≥ 350", meaning: "热力与抗热震综合性能，经验关联输出在界面同步展示 90% 置信区间" },
     ],
     pitfalls: [
       "生坯体密 GABD 在生产线上位于成型出口、冷却水槽入口前的干态工位称重测尺，水冷吸水只会增加转运湿重并埋下入焙烧炉蒸汽剥落隐患，绝不能把吸水量算成 GABD 升高。",
@@ -115,6 +116,7 @@ export const KB_CHAPTERS = [
       },
     ],
     parameters: [
+      { field: "green_coke.shot_coke_pct / purchased_cpc.rho_vbd_g_cm3", name: "弹丸焦含量与煅后焦振实密度 VBD", unit: "% / g/cm³", range: "弹丸焦 0–60% · VBD 0.78–0.94", effect: "VBD 反映颗粒形貌与堆积能力；弹丸焦呈各向同性球状镶嵌结构，显著推高阳极 CTE 并降低抗热震参数 R" },
       { field: "green_coke.S_db_wt_pct / Fe_ppm / Ca_ppm", name: "生焦硫分与微量元素", unit: "% / ppm", range: "S 0.5–6% · Ca/Fe 20–1500", effect: "S 驱动脱硫膨胀与环保成本；Fe 催化脱硫与空气氧化；Ca/Na 催化 CO₂ 反应" },
       { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "1180–1420", effect: "决定罐内峰值温度、1200°C 恒温段时长与 Lc/RD 发育水平" },
       { field: "calciner_op.M_dis_kg_h", name: "单罐排料量", unit: "kg/h", range: "55–140", effect: "产量与停留时间成反比；过拉罐导致罐心欠烧与排料过热" },
@@ -515,12 +517,12 @@ export const KB_CHAPTERS = [
     downstream: "向 Stage 08 输出严格守恒的 pre-cool GABD、入焙烧炉残余水分 moisture_into_baking、表面釉封指数 glaze_seal_index、盐分沉积 skin_salt_ppm 及急冷热冲击指数",
     equations: [
       {
-        name: "核心工程物理不变量：入水前实测 GABD 不变",
+        name: "核心工程物理不变量：GABD 测量工位切换与自动扣水",
         nature: "守恒定律",
         formula:
-          "gabd_measured_pre_cool ≡ Stage 06 干态出模体积密度（热秤重/尺寸台测得）\n" +
-          "wet_block_transport_mass_kg = dry_mass_kg · (1 + moisture_into_baking / 100)",
-        note: "彻底杜绝“吸水后湿块变重带来体密虚高”的伪命题，水只增加转运湿重并在入焙烧炉后产生蒸汽内压破坏。",
+          "默认「入冷却前」: gabd_effective_dry ≡ Stage 06 干态出模体积密度\n" +
+          "可选「冷却后测量」: gabd_dry_post_cool = gabd_wet_post_cool / (1 + w_moisture / 100)，自动扣除残余吸水量",
+        note: "无论采用入水前热工位还是冷却后冷工位，进入焙烧质量守恒的生块体密均严格扣除吸水量，彻底杜绝吸水虚高体密。",
       },
       {
         name: "水冷负压抽吸与毛细阻力吸渗动力学",
@@ -604,6 +606,15 @@ export const KB_CHAPTERS = [
           "失重四分项: Δm_total = Δm_沥青热解 + Δm_残余挥发分 + Δm_氧化烧损 + Δm_水分蒸发\n" +
           "两相 Bruggeman 比电阻: ρ_s = [(1 - φ_b)·ρ_s,agg + φ_b·ρ_s,bind(Lc_bind)]·f_bond,  ρ_el = [ρ_s / (1 - ε)^(3/2)] · (1 + 0.22·D_crack)",
         note: "以骨料焦与粘结焦固相体积混合电阻率叠加 Bruggeman 孔隙因子 (1-ε)^(-3/2) 替代经验幂律，并在刚性炭化冷却及出炉阶段采用随温度变化的 E(T)、α(T)、σ_t(T) 与形状约束系数核算热应力。",
+      },
+      {
+        name: "成品热膨胀系数 CTE、热导率 k、弹性模量 E 与 Hasselman 抗热震因子 R",
+        nature: "经验关联",
+        formula:
+          "CTE = [(1 - φ_b)·α_agg(弹丸焦修正) + φ_b·α_bind(EBT)] · [1 - 0.14·(ε - 0.245)]  [10⁻⁶/K]\n" +
+          "k_th = 215 / ρ_el + 0.35 [W/(m·K)],   E = E_0 · (1 - ε)^2.15 · f_bond · f_crack [GPa]\n" +
+          "R = 1000 · σ_t · (1 - ν) · k_th / (E · CTE)  [W/m]  (σ_t ≈ 0.58 · σ_flex)",
+        note: "弹丸焦比例偏高会推高 CTE 并削弱界面机械咬合，使抗热震参数 R 跌破 330 W/m，导致冷阳极下电解槽时发生热震掉角或纵裂。",
       },
       {
         name: "挥发分自燃天然气热平衡与吨铝净炭耗",
@@ -753,6 +764,61 @@ export const KB_CHAPTERS = [
     ],
     pitfalls: [
       "评估采购方案（如混用低价高硫焦或外购煅后焦）时，务必先点击「设为基线 (What-if)」再对比 **吨铝综合成本** 而非单看阳极吨售价。",
+    ],
+  },
+  {
+    id: "kb-11",
+    code: "11",
+    category: "overview",
+    title: "11 全平台参数与关联式溯源台账 (性质 · 来源 · 置信等级)",
+    module: "batch_statistics/provenance.py",
+    jumpMode: "single",
+    jumpTab: "stage01",
+    jumpSection: "sec-stage01",
+    tags: ["参数台账", "守恒/机理/经验", "来源溯源", "置信区间", "厂内标定"],
+    summary:
+      "汇总全平台 8 大工序与经济模块的核心参数及关联式台账，明确标注每一项的单位、典型范围、默认值、来源（标准 / 文献 / 厂内数据 / 估算）、物理性质（守恒 / 机理 / 经验）与置信等级（高 / 中 / 低）。对于经验关联输出，前端判定表与热力性能面板同步给出 90% 模型置信区间而非单一确定点值。",
+    upstream: "各工序输入参数、化验室实测标定点（如三点沥青黏度、实测 Bond 功指数 Wi、外购焦 VBD/CTE）",
+    downstream: "单工况判定表中的 90% 置信区间 [CI_low, CI_high] 及性质/置信等级标签",
+    provenanceRows: [
+      { stage: "01 煅烧", name: "五组分挥发分/固定硫碳骨架拆分", unit: "wt%", typical_range: "VM 8–14%, S 0.8–5.0%", default_val: "VM=10.5%, S=2.2%", source: "文献", nature: "守恒定律", confidence: "高", notes: "碳骨架质量流沿炉高严格守恒" },
+      { stage: "01 煅烧", name: "Fischbach HTT 主控微晶 Lc 与真密度", unit: "nm / g·cm⁻³", typical_range: "Lc 2.2–3.1, RD 2.02–2.09", default_val: "T_mid=1169°C, ΔT_τ=15K", source: "文献", nature: "经验关联", confidence: "中", notes: "最高温度主控，停留时间仅对数级次要修正" },
+      { stage: "01/外购", name: "煅后焦振实密度 VBD 与弹丸焦含量", unit: "g·cm⁻³ / %", typical_range: "VBD 0.82–0.92, 弹丸焦 0–35%", default_val: "VBD=0.881, 弹丸焦=0%", source: "标准", nature: "经验关联", confidence: "中", notes: "VBD 影响堆积球形度；弹丸焦推高 CTE 并削弱抗热震 R" },
+      { stage: "01b 筛分", name: "闭路中碎筛分与 3×3 仓内混料矩阵 P_kj", unit: "t / mm / %", typical_range: "8/5/2 或 10/6/2 mm", default_val: "8/5/2, 粗88/9/3, 中0/88/12", source: "厂内数据", nature: "守恒定律", confidence: "高", notes: "纯质量守恒 a+b+c = m(1-损失率)，无经验常数" },
+      { stage: "02 制粉", name: "立磨多循环料床剪切 PBM 与动态笼式分级", unit: "% / μm", typical_range: "-75μm 58–72%, ψ 0.74–0.79", default_val: "立磨 VRM, -75μm=65%", source: "厂内数据", nature: "动力学与本构", confidence: "中", notes: "与球磨体密持平，D90 切割更陡且批次更均匀" },
+      { stage: "02 制粉", name: "Bond 功指数粉碎能耗定律", unit: "kWh/t", typical_range: "Wi 16–26, 电耗 24–48", default_val: "Wi=20.8 (HGI换算)", source: "文献", nature: "经验关联", confidence: "中", notes: "输入实测 Wi 时置信等级自动升为高、置信区间收窄" },
+      { stage: "02/04 比表", name: "几何外比表 vs. Blaine 透气比表分离", unit: "cm²/g", typical_range: "Blaine 3300–4500", default_val: "k_rough=1.28", source: "标准", nature: "动力学与本构", confidence: "高", notes: "沥青液膜需求严格只与 Blaine 比表关联" },
+      { stage: "04 配料", name: "40 级 De Larrard CPM 堆积与三维沥青闭合", unit: "- / wt%", typical_range: "Φ 0.77–0.83, 沥青 13.8–15.8%", default_val: "K_cpm=9.0, β=0", source: "文献", nature: "动力学与本构", confidence: "中", notes: "松动/边壁效应 + 孔渗/空隙/液膜三维体积闭合" },
+      { stage: "04/08 化学", name: "九项元素质量平衡 (Ash,S,V,Ni,Fe,Na,Ca,Si,F)", unit: "% / ppm", typical_range: "Ash 0.3–0.8%, Na 100–500", default_val: "F 保留率=1.0", source: "标准", nature: "守恒定律", confidence: "高", notes: "各入料按质量加权并扣除焙烧失重浓缩" },
+      { stage: "05 混捏", name: "煤沥青三点闭式 VFT 黏温方程", unit: "mPa·s / °C", typical_range: "SP 105–115°C, β树脂 18–25%", default_val: "η_SP=1000 Pa·s + 双温实测", source: "标准", nature: "动力学与本构", confidence: "高", notes: "仅输入软化点时自动标注“估算”并放宽下游体密置信带" },
+      { stage: "06/07 生块", name: "生块总孔/粒间孔拆分与 GABD 测量点切换", unit: "% / g·cm⁻³", typical_range: "总孔 13–18%, 粒间孔 5–9%", default_val: "入冷却前干态实测", source: "厂内数据", nature: "守恒定律", confidence: "高", notes: "切换至冷却后测量时自动扣除残余吸水量" },
+      { stage: "07/08 热应力", name: "Tg 以下及刚性炭化冷却热弹性拉应力", unit: "MPa", typical_range: "水冷拉应力 1.0–3.2 MPa", default_val: "Tg=SP-30°C, C_geom=0.71", source: "文献", nature: "动力学与本构", confidence: "中", notes: "引入三维形状约束系数及随温度变化的 E(T)、α(T)、σ_t(T)" },
+      { stage: "08 焙烧", name: "原位结焦修正系数与四分项失重守恒", unit: "- / wt%", typical_range: "k_in_situ 1.03–1.12", default_val: "1.07 (康氏法)", source: "文献", nature: "守恒定律", confidence: "高", notes: "失重拆为沥青热解、残余挥发分、氧化烧损、水分蒸发" },
+      { stage: "08 焙烧", name: "两相固相混合 + Bruggeman 比电阻", unit: "μΩ·m", typical_range: "48–65 μΩ·m", default_val: "ρ_s/(1-ε)^1.5·f_crack", source: "文献", nature: "动力学与本构", confidence: "中", notes: "固相基值建议用厂内钻芯电阻数据标定" },
+      { stage: "08 成品热力", name: "CTE、热导率 k、弹性模量 E、抗热震参数 R", unit: "10⁻⁶/K · W/mK · GPa · W/m", typical_range: "CTE 3.6–4.4, R 380–620", default_val: "E0=20.5 GPa, n=2.15", source: "文献", nature: "经验关联", confidence: "中", notes: "经验式输出均显示 90% 置信区间" },
+      { stage: "10 电解经济", name: "炭块欧姆压降 ΔV=Δρ·J·L_eff 与吨铝毛耗/净耗", unit: "mV / kg·t-Al⁻¹", typical_range: "J 0.72–0.90, 残极率 16–24%", default_val: "J=0.80, L=0.40m, 20%", source: "标准", nature: "守恒定律", confidence: "高", notes: "毛耗 = 净耗 / (1 - 残极率)" },
+    ],
+    equations: [
+      {
+        name: "三类模型分级与置信区间传播原则",
+        nature: "守恒定律",
+        formula:
+          "1. 守恒定律（高置信度）：筛分质量平衡、四分项焙烧失重、九项化学元素平衡、吨铝毛耗/净耗换算\n" +
+          "2. 机理/半经验本构（中高置信度）：三点 VFT、De Larrard CPM、两相 Bruggeman 比电阻、Tg 以下热弹性应力\n" +
+          "3. 经验关联（中低置信度，需厂内标定）：抗压/抗折强度、透气度、CO₂/空气反应性、CTE/热导率/弹性模量",
+        note: "当输入缺少实测标定（如沥青仅填软化点、未填实测 Bond Wi）时，系统自动标记“估算”并相应放宽下游输出置信区间。",
+      },
+    ],
+    parameters: [
+      { field: "baking_op.in_situ_coking_factor", name: "焙烧原位结焦修正系数", unit: "-", range: "0.95–1.25 (默认 1.07)", effect: "按厂内结焦值测定方法（康氏/Alcan/坩埚）标定焙烧干基失重" },
+      { field: "grinding_bond_wi_kWh_t", name: "实测煅后焦 Bond 功指数 Wi", unit: "kWh/t", range: "8–42 (留空由HGI换算)", effect: "填入化验室实测 Wi 后，制粉能耗置信等级由“中”升为“高”" },
+      { field: "pitch.viscosity_mode", name: "煤沥青黏温标定模式", unit: "-", range: "vft_from_sp / lab_two_point", effect: "切至三点标定后消除单点估算系统误差，收窄生块/熟块体密置信带" },
+    ],
+    outputs: [
+      { name: "output_confidence[key]", unit: "[ci_low, ci_high]", threshold: "90% 模型置信区间", meaning: "前端判定表与热力性能卡片中实时展示的区间上下界及性质/置信度标签" },
+    ],
+    pitfalls: [
+      "守恒项（如灰分、Na、S、筛分产量）只要入料化验准确就无需经验标定；而强度、比电阻基值、反应性与 CTE 等经验/半经验关联式，上线初期建议用厂内近 3 个月月度均值标定一次基值。",
     ],
   },
 ];

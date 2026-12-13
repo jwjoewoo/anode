@@ -76,6 +76,7 @@ class GreenCoolingProcessInput:
     RH_storage_pct: float = 55.0
     t_storage_yard_h: float = 24.0
     stack_layers: int = 3
+    gabd_measurement_point: Literal["pre_cooling", "post_cooling"] = "pre_cooling"
 
     def __post_init__(self) -> None:
         if self.cooling_mode not in ("water_immersion", "air_cooling"):
@@ -87,6 +88,8 @@ class GreenCoolingProcessInput:
         _check_range("RH_storage_pct", self.RH_storage_pct, 5.0, 100.0)
         if not (1 <= self.stack_layers <= 5):
             raise ValueError("stack_layers must be in [1, 5]")
+        if self.gabd_measurement_point not in ("pre_cooling", "post_cooling"):
+            raise ValueError(f"Unsupported gabd_measurement_point: {self.gabd_measurement_point}")
 
 
 @dataclass
@@ -114,3 +117,8 @@ class GreenCoolingOutput:
     risk_flags: List[str] = field(default_factory=list)
     max_quench_stress_MPa: float = 0.0
     glassy_tensile_strength_MPa: float = 0.0
+    gabd_measurement_point_used: str = "pre_cooling"
+    gabd_wet_apparent_post_cool_g_cm3: float = 0.0
+    gabd_dry_post_cool_g_cm3: float = 0.0
+    water_deducted_for_gabd_kg: float = 0.0
+    gabd_effective_dry_g_cm3: float = 0.0

@@ -39,6 +39,8 @@ class UpstreamGreenAnodeFullState:
     anode_length_mm: float = 1550.0
     anode_width_mm: float = 660.0
     coke_residual_vm_wt_pct: float = 0.0
+    shot_coke_pct: float = 0.0
+    coke_cte_1e6_K: Optional[float] = None
 
     @classmethod
     def from_full_chain(
@@ -61,6 +63,8 @@ class UpstreamGreenAnodeFullState:
                 "rho_true_agg_g_cm3": float(getattr(calc_out, "rho_true_mean_g_cm3")),
                 "Lc_agg_nm": float(getattr(calc_out, "Lc_mean_nm")),
                 "coke_residual_vm_wt_pct": float(getattr(calc_out, "VM_out_wt_pct", 0.0)),
+                "shot_coke_pct": float(getattr(calc_out, "shot_coke_pct", 0.0)),
+                "coke_cte_1e6_K": float(getattr(calc_out, "coke_cte_1e6_K", 3.75)),
             })
         if bh_out is not None:
             params["Na_matrix_ppm"] = float(getattr(bh_out.blend_nominal, "Na_matrix_ppm"))
@@ -92,8 +96,11 @@ class UpstreamGreenAnodeFullState:
                 "lamination_stress_ratio": float(getattr(form_out, "lamination_stress_ratio")),
             })
         if cool_out is not None:
+            eff_gabd = float(getattr(cool_out, "gabd_effective_dry_g_cm3", 0.0))
+            if eff_gabd <= 0.5:
+                eff_gabd = float(getattr(cool_out, "gabd_measured_pre_cool_g_cm3"))
             params.update({
-                "gabd_dry_g_cm3": float(getattr(cool_out, "gabd_measured_pre_cool_g_cm3")),
+                "gabd_dry_g_cm3": eff_gabd,
                 "quench_shock_idx": float(getattr(cool_out, "quench_thermal_shock_index")),
                 "moisture_in_wt_pct": float(getattr(cool_out, "moisture_into_baking_wt_pct")),
                 "glaze_seal_idx": float(getattr(cool_out, "surface_glaze_seal_index")),
@@ -121,6 +128,9 @@ class RingFurnaceOperatingInput:
     top_cover_thickness_mm: float = 220.0
     pit_layer_position: Literal["top", "middle", "bottom"] = "middle"
     in_situ_coking_factor: float = 1.07
+    modulus_E0_GPa: float = 20.5
+    thermal_cond_scale: float = 1.0
+    cte_offset_1e6_K: float = 0.0
 
     def __post_init__(self) -> None:
         _check_range("fire_cycle_h", self.fire_cycle_h, 18.0, 48.0)
@@ -131,6 +141,9 @@ class RingFurnaceOperatingInput:
         if self.pit_layer_position not in ("top", "middle", "bottom"):
             raise ValueError(f"Unsupported pit_layer_position: {self.pit_layer_position}")
         _check_range("in_situ_coking_factor", self.in_situ_coking_factor, 0.95, 1.25)
+        _check_range("modulus_E0_GPa", self.modulus_E0_GPa, 10.0, 40.0)
+        _check_range("thermal_cond_scale", self.thermal_cond_scale, 0.5, 2.0)
+        _check_range("cte_offset_1e6_K", self.cte_offset_1e6_K, -1.5, 1.5)
 
 
 @dataclass
@@ -176,3 +189,8 @@ class BakedAnodeOutput:
     rho_binder_coke_uOhm_m: float = 0.0
     Lc_binder_coke_nm: float = 0.0
     max_baking_thermal_stress_MPa: float = 0.0
+    cte_20_300C_1e6_K: float = 3.85
+    thermal_conductivity_W_mK: float = 4.30
+    elastic_modulus_GPa: float = 10.9
+    thermal_shock_R_W_m: float = 490.0
+    baked_Lc_nm: float = 2.63

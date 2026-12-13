@@ -63,6 +63,7 @@ from vibro_forming_model import (
     VibroCompactorAndCoolingInput,
     simulate_vibro_forming,
 )
+from .provenance import compute_output_confidence_intervals
 
 
 @dataclass
@@ -84,9 +85,26 @@ class PurchasedCPCInput:
     Ca_out_ppm: float = 168.0
     Fe_out_ppm: float = 340.0
     Si_out_ppm: float = 247.0
+    rho_vbd_g_cm3: Optional[float] = None
+    shot_coke_pct: float = 0.0
+    coke_cte_1e6_K: Optional[float] = None
 
     def to_calcined_output(self) -> CalcinedCokeOutput:
         rho_app = (1.0 - self.porosity_particle_pct / 100.0) * self.rho_true_mean_g_cm3
+        shot_frac = min(max(self.shot_coke_pct / 100.0, 0.0), 0.60)
+        vbd = (
+            float(self.rho_vbd_g_cm3)
+            if self.rho_vbd_g_cm3 is not None
+            else round(0.53 * rho_app * (1.0 + 0.04 * shot_frac), 4)
+        )
+        cte_coke = (
+            float(self.coke_cte_1e6_K)
+            if self.coke_cte_1e6_K is not None
+            else round(3.75 + 1.80 * shot_frac, 3)
+        )
+        flags: List[str] = []
+        if self.shot_coke_pct >= 15.0:
+            flags.append("HIGH_SHOT_COKE_CTE_RISK")
         return CalcinedCokeOutput(
             rho_true_mean_g_cm3=self.rho_true_mean_g_cm3,
             rho_true_core_g_cm3=self.rho_true_mean_g_cm3,
@@ -96,7 +114,7 @@ class PurchasedCPCInput:
             over_puffed_pct=self.over_puffed_pct,
             porosity_particle_pct=self.porosity_particle_pct,
             rho_apparent_g_cm3=round(rho_app, 4),
-            rho_vbd_g_cm3=round(0.53 * rho_app, 4),
+            rho_vbd_g_cm3=round(vbd, 4),
             binder_demand_delta_pct=round(18.0 * (self.porosity_particle_pct / 100.0 - 0.195), 3),
             Lc_mean_nm=self.Lc_mean_nm,
             Lc_core_nm=self.Lc_mean_nm,
@@ -127,7 +145,9 @@ class PurchasedCPCInput:
             R_fouling_used=0.0,
             flue_temps_C=[],
             radial_profiles={},
-            risk_flags=[],
+            risk_flags=flags,
+            shot_coke_pct=round(self.shot_coke_pct, 2),
+            coke_cte_1e6_K=round(cte_coke, 3),
         )
 
 
@@ -196,6 +216,7 @@ class FullChainResult:
     stage00_screening: Optional[ScreeningOutput] = None
     screening_supply: Dict[str, float] = field(default_factory=dict)
     baked_chemistry: Dict[str, float] = field(default_factory=dict)
+    output_confidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
 
 def _clip(v: float, lo: float, hi: float) -> float:
@@ -263,6 +284,7 @@ def compute_baked_anode_chemistry(
         "V_ppm": round(nonvol(out_04.V_blend_ppm, p.V_ppm), 1),
         "Ni_ppm": round(nonvol(out_04.Ni_blend_ppm, p.Ni_ppm), 1),
         "Fe_ppm": round(nonvol(out_04.Fe_blend_ppm, p.Fe_ppm), 1),
+        "Si_ppm": round(nonvol(out_04.Si_blend_ppm, p.Si_ppm), 1),
         "F_ppm": round(m_skel * out_04.F_blend_ppm * cfg.F_baking_retention_frac / baked, 1),
         "basis_green_dry_kg": round(green_dry, 4),
         "basis_baked_kg": round(baked, 4),
@@ -450,7 +472,7 @@ def run_full_chain(
         "optimal_new_pitch_wt_pct": out_04.optimal_new_pitch_paste_wt_pct,
         "pitch_excess_wt_pct": out_04.pitch_excess_wt_pct,
         "pore_infiltration_pct": out_05.pore_infiltration_efficiency_pct,
-        "gabd_g_cm3": out_06.green_bulk_density_avg_g_cm3,
+        "gabd_g_cm3": out_07.gabd_effective_dry_g_cm3 if out_07.gabd_effective_dry_g_cm3 > 0 else out_06.green_bulk_density_avg_g_cm3,
         "green_total_porosity_pct": out_06.green_total_porosity_pct,
         "green_interparticle_porosity_pct": out_06.green_interparticle_porosity_pct,
         "lamination_stress_ratio": out_06.lamination_stress_ratio,
@@ -475,10 +497,16 @@ def run_full_chain(
         "baked_ash_wt_pct": chem["Ash_wt_pct"],
         "baked_S_wt_pct": chem["S_wt_pct"],
         "baked_Na_ppm": chem["Na_ppm"],
+        "baked_Si_ppm": chem["Si_ppm"],
         "baked_F_ppm": chem["F_ppm"],
+        "cte_20_300C_1e6_K": out_08.cte_20_300C_1e6_K,
+        "thermal_conductivity_W_mK": out_08.thermal_conductivity_W_mK,
+        "elastic_modulus_GPa": out_08.elastic_modulus_GPa,
+        "thermal_shock_R_W_m": out_08.thermal_shock_R_W_m,
+        "baked_Lc_nm": out_08.baked_Lc_nm,
     }
 
-    return FullChainResult(
+    res_obj = FullChainResult(
         coke_source_mode=cfg.coke_source_mode,
         stage01_calciner=out_01,
         stage02_grinding=out_02,
@@ -495,3 +523,5 @@ def run_full_chain(
         screening_supply=supply,
         baked_chemistry=chem,
     )
+    res_obj.output_confidence = compute_output_confidence_intervals(cfg, res_obj)
+    return res_obj

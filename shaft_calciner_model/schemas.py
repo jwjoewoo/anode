@@ -27,6 +27,7 @@ class GreenCokeInput:
     porosity_green: float = 0.21
     HGI: float = 65.0
     OTI_index: Optional[float] = None
+    shot_coke_pct: float = 0.0
 
     def __post_init__(self) -> None:
         _check_range("moisture_wt_pct", self.moisture_wt_pct, 0.2, 20.0)
@@ -46,6 +47,7 @@ class GreenCokeInput:
         _check_range("HGI", self.HGI, 25.0, 110.0)
         if self.OTI_index is not None:
             _check_range("OTI_index", self.OTI_index, 0.10, 0.98)
+        _check_range("shot_coke_pct", self.shot_coke_pct, 0.0, 60.0)
 
 
 @dataclass
@@ -150,3 +152,5 @@ class CalcinedCokeOutput:
     flue_temps_C: List[float]
     radial_profiles: Dict[str, List[float]]
     risk_flags: List[str] = field(default_factory=list)
+    shot_coke_pct: float = 0.0
+    coke_cte_1e6_K: float = 3.75

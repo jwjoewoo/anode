@@ -91,6 +91,8 @@ class VirginAggregatesAndFinesInput:
     screen_psd_fine_40: Optional[List[float]] = None
     mill_blaine_ssa_cm2_g: Optional[float] = None
     bh_blaine_ssa_cm2_g: Optional[float] = None
+    Si_coke_ppm: float = 247.0
+    rho_vbd_coke_g_cm3: Optional[float] = None
 
     @classmethod
     def from_upstream_outputs(
@@ -114,6 +116,8 @@ class VirginAggregatesAndFinesInput:
                 "V_coke_ppm": float(getattr(calc_out, "V_out_ppm")),
                 "Ni_coke_ppm": float(getattr(calc_out, "Ni_out_ppm")),
                 "Fe_coke_ppm": float(getattr(calc_out, "Fe_out_ppm")),
+                "Si_coke_ppm": float(getattr(calc_out, "Si_out_ppm", 247.0)),
+                "rho_vbd_coke_g_cm3": float(getattr(calc_out, "rho_vbd_g_cm3")) if getattr(calc_out, "rho_vbd_g_cm3", None) is not None else None,
             })
         if grind_out is not None:
             params.update({
@@ -165,6 +169,7 @@ class ScrapPropertiesInput:
     V_bs_ppm: float = 295.0
     Ni_bs_ppm: float = 170.0
     F_butt_ppm: float = 1200.0
+    Si_butt_ppm: float = 320.0
 
 
 @dataclass
@@ -205,3 +210,4 @@ class ProportioningOutput:
     risk_flags: List[str] = field(default_factory=list)
     F_blend_ppm: float = 0.0
     total_blaine_area_m2_per_100kg: float = 0.0
+    Si_blend_ppm: float = 247.0

@@ -85,6 +85,8 @@ class CoalTarPitchInput:
     Fe_ppm: float = 150.0
     V_ppm: float = 0.0
     Ni_ppm: float = 0.0
+    Si_ppm: float = 35.0
+    coking_value_method: Literal["GB_T_8727_Conradson", "ISO_6998_Alcan", "GB_T_268_Crucible"] = "GB_T_8727_Conradson"
 
     def __post_init__(self) -> None:
         _check_range("softening_point_C", self.softening_point_C, 85.0, 135.0)
@@ -104,6 +106,8 @@ class CoalTarPitchInput:
         if not (self.visc_1_mPa_s > self.visc_2_mPa_s > 5.0):
             raise ValueError("Must satisfy visc_1_mPa_s > visc_2_mPa_s > 5.0")
         _check_range("equiviscous_sp_Pa_s", self.equiviscous_sp_Pa_s, 100.0, 10000.0)
+        if self.coking_value_method not in ("GB_T_8727_Conradson", "ISO_6998_Alcan", "GB_T_268_Crucible"):
+            raise ValueError(f"Unsupported coking_value_method: {self.coking_value_method}")
 
 
 @dataclass

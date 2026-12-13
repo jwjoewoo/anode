@@ -94,13 +94,20 @@ def simulate_proportioning(
     Wc, Wm, Wf = weights_norm["coarse"], weights_norm["medium"], weights_norm["fine"]
     Wmf, Wbh, Wbs = weights_norm["mill"], weights_norm["bh"], weights_norm["bs"]
 
+    # Calcined coke vibrated bulk density (VBD) reflects particle packing shape factor around nominal 0.53 * rho_app
+    vbd_nom = 0.53 * (1.0 - eps_coke) * agg.rho_true_coke_g_cm3
+    if agg.rho_vbd_coke_g_cm3 is not None and vbd_nom > 1e-6:
+        psi_agg_eff = min(max(agg.sphericity_coke_agg + 0.35 * (agg.rho_vbd_coke_g_cm3 / vbd_nom - 1.0), 0.60), 0.82)
+    else:
+        psi_agg_eff = agg.sphericity_coke_agg
+
     psi_num = (
-        (Wc * skel["p_coarse"] + Wm * skel["p_med"] + Wf * skel["p_fine"]) * agg.sphericity_coke_agg
+        (Wc * skel["p_coarse"] + Wm * skel["p_med"] + Wf * skel["p_fine"]) * psi_agg_eff
         + (Wmf * p_mill_40 + m_gs_skel * skel["p_gs_hot"]) * agg.mill_sphericity
         + Wbh * p_bh_40 * agg.bh_sphericity
         + m_bs_hot * scrap.sphericity_bs
     )
-    psi_vec = np.where(m_tot_hot > 1e-12, psi_num / np.maximum(m_tot_hot, 1e-12), agg.sphericity_coke_agg)
+    psi_vec = np.where(m_tot_hot > 1e-12, psi_num / np.maximum(m_tot_hot, 1e-12), psi_agg_eff)
 
     phi_pack = solve_cpm_packing(y_vol, psi_vec, paste.K_cpm)
     inter_void_pct = 100.0 * (1.0 - phi_pack)
@@ -172,6 +179,7 @@ def simulate_proportioning(
     ash_bs = r_butt * scrap.Ash_butt_wt_pct + (1.0 - r_butt) * agg.Ash_coke_wt_pct
     fe_bs = r_butt * scrap.Fe_butt_ppm + (1.0 - r_butt) * agg.Fe_coke_ppm
     ca_bs = r_butt * scrap.Ca_butt_ppm + (1.0 - r_butt) * agg.Ca_coke_ppm
+    si_bs = r_butt * scrap.Si_butt_ppm + (1.0 - r_butt) * agg.Si_coke_ppm
     f_bs = r_butt * scrap.F_butt_ppm
 
     m_virg = Wc + Wm + Wf
@@ -190,6 +198,7 @@ def simulate_proportioning(
     v_blend = wavg(agg.V_coke_ppm, agg.V_coke_ppm, agg.V_coke_ppm, agg.V_coke_ppm, scrap.V_bs_ppm)
     ni_blend = wavg(agg.Ni_coke_ppm, agg.Ni_coke_ppm, agg.Ni_coke_ppm, agg.Ni_coke_ppm, scrap.Ni_bs_ppm)
     fe_blend = wavg(agg.Fe_coke_ppm, agg.Fe_mill_ppm, agg.Fe_bh_ppm, agg.Fe_mill_ppm, fe_bs)
+    si_blend = wavg(agg.Si_coke_ppm, agg.Si_coke_ppm, agg.Si_coke_ppm, agg.Si_coke_ppm, si_bs)
     f_blend = wavg(0.0, 0.0, 0.0, 0.0, f_bs)
 
     shrink_conflict = (Wbs / 100.0) * ((m_virg + Wmf) / 100.0) * (agg.under_calcined_coke_pct / 10.0)
@@ -242,4 +251,5 @@ def simulate_proportioning(
         risk_flags=risk_flags,
         F_blend_ppm=round(f_blend, 1),
         total_blaine_area_m2_per_100kg=round(A_blaine_tot, 1),
+        Si_blend_ppm=round(si_blend, 1),
     )
