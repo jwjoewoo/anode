@@ -118,8 +118,8 @@ export const KB_CHAPTERS = [
     parameters: [
       { field: "green_coke.shot_coke_pct / purchased_cpc.rho_vbd_g_cm3", name: "弹丸焦含量与煅后焦振实密度 VBD", unit: "% / g/cm³", range: "弹丸焦 0–60% · VBD 0.78–0.94", effect: "VBD 反映颗粒形貌与堆积能力；弹丸焦呈各向同性球状镶嵌结构，显著推高阳极 CTE 并降低抗热震参数 R" },
       { field: "green_coke.S_db_wt_pct / Fe_ppm / Ca_ppm", name: "生焦硫分与微量元素", unit: "% / ppm", range: "S 0.5–6% · Ca/Fe 20–1500", effect: "S 驱动脱硫膨胀与环保成本；Fe 催化脱硫与空气氧化；Ca/Na 催化 CO₂ 反应" },
-      { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "2层 1280–1380 · 8层 950–1100", effect: "顺流炉中2层为挥发分主燃烧最高温区(默认1320°C)，8层为排烟端(默认1000°C)；3–5层高温平台随排料量与挥发分延展" },
-      { field: "calciner_op.M_dis_kg_h", name: "单罐排料量", unit: "kg/h", range: "55–120 (默认 68)", effect: "停留时间与排料量成反比；拉罐过快(>80 kg/h)导致罐心热透不足、真密度双峰欠烧与排料过热" },
+      { field: "calciner_op.T_flue_2_C / T_flue_8_C", name: "2层/8层火道温度", unit: "°C", range: "2层 1280–1380 · 8层 1000–1150", effect: "顺流炉中2层为挥发分主燃烧最高温区(默认1310°C)，8层为排烟端(默认1100°C)；3–5层高温平台随排料量与挥发分延展" },
+      { field: "calciner_op.M_dis_kg_h", name: "单罐排料量 (匹配料罐尺寸 L×W×H)", unit: "kg/h", range: "55–145 (大罐默认 110)", effect: "停留时间与排料量成反比；大料罐 (2.10×0.36×5.50 m) 配 110 kg/h 可热透，超负荷拉罐(>130 kg/h)导致罐心双峰欠烧与排料过热" },
       { field: "calciner_geom.R_fouling / auto_calibrate_fouling", name: "水套结垢热阻 / 软测量反演", unit: "m²·K/W", range: "0–0.12", effect: "影响冷却段热回收能力、出罐排料温升与余热蒸汽产量" },
     ],
     outputs: [

@@ -52,12 +52,12 @@ class GreenCokeInput:
 
 @dataclass
 class OperatingInput:
-    T_flue_2_C: float = 1320.0
-    T_flue_8_C: float = 1000.0
+    T_flue_2_C: float = 1310.0
+    T_flue_8_C: float = 1100.0
     T_flue_overrides: Optional[Dict[int, float]] = None
     P_neg_top_Pa: float = 35.0
     P_neg_bot_Pa: float = 155.0
-    M_dis_kg_h: float = 68.0
+    M_dis_kg_h: float = 110.0
     T_feed_C: float = 25.0
     T_cw_in_C: float = 32.0
     T_cw_out_C: Optional[float] = 42.0
@@ -81,10 +81,10 @@ class FurnaceGeometryInput:
     flow_mode: Literal["co_current", "counter_current"] = "co_current"
     N_flues: int = 8
     N_pots: int = 28
-    L_pot: float = 1.55
+    L_pot: float = 2.10
     W_pot: float = 0.36
-    H_heat: float = 4.96
-    H_cool: float = 1.60
+    H_heat: float = 5.50
+    H_cool: float = 1.80
     cooling_split_factor: float = 2.0
     delta_wall: float = 0.105
     k_wall: float = 1.68

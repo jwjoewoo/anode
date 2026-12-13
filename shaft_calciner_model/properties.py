@@ -36,7 +36,8 @@ def reconstruct_flue_profile(
     tf_c: List[float] = []
 
     if geom.flow_mode == "co_current":
-        pull_ratio = op.M_dis_kg_h / 68.0
+        m_dis_ref = 68.0 * (geom.L_pot * geom.H_heat) / (1.55 * 4.96)
+        pull_ratio = op.M_dis_kg_h / max(m_dis_ref, 20.0)
         for j in range(1, n_flues + 1):
             if j == 1:
                 t_c = op.T_flue_2_C - clip_val(

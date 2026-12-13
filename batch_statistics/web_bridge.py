@@ -575,9 +575,9 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     c3.green_coke.moisture_wt_pct = 8.5
     c3.green_coke.d_p_mean_mm = 6.2
     c3.green_coke.fines_lt_1mm_pct = 18.0
-    c3.calciner_op.M_dis_kg_h = 80.0
-    c3.calciner_op.T_flue_2_C = 1320.0
-    c3.calciner_op.T_flue_8_C = 1000.0
+    c3.calciner_op.M_dis_kg_h = 132.0
+    c3.calciner_op.T_flue_2_C = 1310.0
+    c3.calciner_op.T_flue_8_C = 1100.0
     c3.calciner_geom.R_fouling = 0.008
     c3.calciner_geom.wall_slip_factor = 0.30
     c3.baghouse_streams.butt_stream_enabled = True
