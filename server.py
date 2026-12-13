@@ -44,6 +44,17 @@ from engine import (
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
+# Bounded cache for upstream stages (calciner / screening / grinding / baghouse) so that
+# interactive edits of downstream parameters do not re-solve unchanged upstream PDEs.
+_STAGE_CACHE: dict = {}
+_STAGE_CACHE_MAX = 512
+
+
+def _cached_chain(cfg):
+    if len(_STAGE_CACHE) > _STAGE_CACHE_MAX:
+        _STAGE_CACHE.clear()
+    return run_full_chain(cfg, stage_cache=_STAGE_CACHE)
+
 
 class AnodeRequestHandler(BaseHTTPRequestHandler):
     """Handles static UI assets and JSON simulation/optimization API routes."""
@@ -91,7 +102,7 @@ class AnodeRequestHandler(BaseHTTPRequestHandler):
             try:
                 default_cfg = get_default_mechanistic_config()
                 default_econ = EconomicConfig()
-                init_res = run_full_chain(default_cfg)
+                init_res = _cached_chain(default_cfg)
                 init_econ = compute_mechanistic_economics(default_cfg, init_res, default_econ)
                 self._send_json({
                     "default_config": full_chain_config_to_dict(default_cfg),
@@ -179,14 +190,14 @@ class AnodeRequestHandler(BaseHTTPRequestHandler):
                 t0 = time.perf_counter()
                 cfg = full_chain_config_from_dict(body.get("config") if isinstance(body, dict) else None)
                 econ = economic_config_from_dict(body.get("economics") if isinstance(body, dict) else None)
-                res = run_full_chain(cfg)
+                res = _cached_chain(cfg)
                 econ_res = compute_mechanistic_economics(cfg, res, econ)
 
                 comparison = None
                 if isinstance(body, dict) and body.get("baseline_config"):
                     b_cfg = full_chain_config_from_dict(body.get("baseline_config"))
                     b_econ_cfg = economic_config_from_dict(body.get("baseline_economics", body.get("economics")))
-                    b_res = run_full_chain(b_cfg)
+                    b_res = _cached_chain(b_cfg)
                     b_econ_res = compute_mechanistic_economics(b_cfg, b_res, b_econ_cfg)
                     comparison = compare_mechanistic_scenarios(res, econ_res, b_res, b_econ_res)
 

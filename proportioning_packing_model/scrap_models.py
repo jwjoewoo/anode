@@ -15,15 +15,29 @@ def assemble_cold_and_hot_skeleton(
     p_mill_40: np.ndarray,
     p_bh_40: np.ndarray,
 ) -> Dict[str, object]:
-    p_coarse = build_sieve_cut_psd(
-        agg.coarse_d_high_mm, agg.coarse_d_low_mm, agg.coarse_oversize_pct, agg.coarse_undersize_pct, 0.4
-    )
-    p_med = build_sieve_cut_psd(
-        agg.medium_d_high_mm, agg.medium_d_low_mm, agg.medium_oversize_pct, agg.medium_undersize_pct, 0.8
-    )
-    p_fine = build_sieve_cut_psd(
-        agg.fine_d_high_mm, agg.fine_d_low_mm, agg.fine_oversize_pct, 0.0, agg.fine_lt75um_pct
-    )
+    def _norm(v) -> np.ndarray:
+        arr = np.maximum(np.asarray(v, dtype=float), 0.0)
+        return arr / max(float(np.sum(arr)), 1e-12)
+
+    # Screen-product PSDs (from crushing_screening_model) override legacy sieve-cut assumptions
+    if agg.screen_psd_coarse_40 is not None:
+        p_coarse = _norm(agg.screen_psd_coarse_40)
+    else:
+        p_coarse = build_sieve_cut_psd(
+            agg.coarse_d_high_mm, agg.coarse_d_low_mm, agg.coarse_oversize_pct, agg.coarse_undersize_pct, 0.4
+        )
+    if agg.screen_psd_medium_40 is not None:
+        p_med = _norm(agg.screen_psd_medium_40)
+    else:
+        p_med = build_sieve_cut_psd(
+            agg.medium_d_high_mm, agg.medium_d_low_mm, agg.medium_oversize_pct, agg.medium_undersize_pct, 0.8
+        )
+    if agg.screen_psd_fine_40 is not None:
+        p_fine = _norm(agg.screen_psd_fine_40)
+    else:
+        p_fine = build_sieve_cut_psd(
+            agg.fine_d_high_mm, agg.fine_d_low_mm, agg.fine_oversize_pct, 0.0, agg.fine_lt75um_pct
+        )
 
     p_bs_c = build_sieve_cut_psd(scrap.bs_coarse_hi_mm, scrap.bs_coarse_lo_mm, 3.0, 5.0, 0.5)
     p_bs_f = build_sieve_cut_psd(scrap.bs_fine_hi_mm, scrap.bs_fine_lo_mm, 4.0, 6.0, 1.5)

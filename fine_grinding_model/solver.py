@@ -134,23 +134,60 @@ def simulate_grinding(
     e, d = build_log_grid(solver_cfg)
     f_feed = build_feed_psd(feed, e)
 
+    sol = None
     if op.auto_tune_separator_rpm and op.target_minus_75um_pct is not None:
         target = clip_val(op.target_minus_75um_pct, 25.0, 95.0)
-        lo, hi = 100.0, 1400.0
-        for _ in range(24):
-            mid = 0.5 * (lo + hi)
-            trial = _solve_circuit_for_rpm(
-                feed, op, ball_cfg, vrm_cfg, solver_cfg, e, d, f_feed, Q_air_s, mid
-            )
-            if float(trial["p75_pct"]) < target:
-                lo = mid
-            else:
-                hi = mid
-        rpm_used = 0.5 * (lo + hi)
+
+        def _f(rpm: float):
+            tr = _solve_circuit_for_rpm(feed, op, ball_cfg, vrm_cfg, solver_cfg, e, d, f_feed, Q_air_s, rpm)
+            return float(tr["p75_pct"]) - target, tr
+
+        # Ascending scan finds the lowest-rpm bracket reaching the target (p75 can saturate/turn over
+        # at very high rpm due to circulating overload), then Illinois regula falsi refines it.
+        scan = [100.0, 200.0, 300.0, 400.0, 520.0, 680.0, 900.0, 1150.0, 1400.0]
+        a = None
+        fa = 0.0
+        best = None
+        bracket = None
+        for r in scan:
+            fr, sol_r = _f(r)
+            if best is None or fr > best[0]:
+                best = (fr, r, sol_r)
+            if fr >= 0.0:
+                bracket = (a, fa, r, fr, sol_r)
+                break
+            a, fa = r, fr
+        if bracket is None:
+            rpm_used, sol = best[1], best[2]
+        elif bracket[0] is None:
+            rpm_used, sol = bracket[2], bracket[4]
+        else:
+            a, fa, b, fb, sol_b = bracket
+            side = 0
+            rpm_used, sol = b, sol_b
+            for _ in range(40):
+                if abs(fb) < 0.002:
+                    break
+                c = (fa * b - fb * a) / (fa - fb)
+                fc, sol_c = _f(c)
+                rpm_used, sol = c, sol_c
+                if abs(fc) < 0.002 or (b - a) < 0.02:
+                    break
+                if fc * fb > 0.0:
+                    b, fb = c, fc
+                    if side == -1:
+                        fa *= 0.5
+                    side = -1
+                else:
+                    a, fa = c, fc
+                    if side == 1:
+                        fb *= 0.5
+                    side = 1
     else:
         rpm_used = op.N_sep_rpm
 
-    sol = _solve_circuit_for_rpm(
-        feed, op, ball_cfg, vrm_cfg, solver_cfg, e, d, f_feed, Q_air_s, rpm_used
-    )
+    if sol is None:
+        sol = _solve_circuit_for_rpm(
+            feed, op, ball_cfg, vrm_cfg, solver_cfg, e, d, f_feed, Q_air_s, rpm_used
+        )
     return build_grinding_output(feed, op, e, d, Q_air_m3_h, rpm_used, sol)

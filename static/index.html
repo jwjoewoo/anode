@@ -184,12 +184,53 @@
 
           <!-- Tab 2: Stage 02 Grinding, Stage 03 Baghouse, Stage 04 Proportioning -->
           <div class="tab-pane" id="tab-stage02_04">
+            <div class="form-section" id="sec-stage01b">
+              <div class="section-title-row">
+                <h3>01b 中碎筛分（闭路破碎，质量守恒）</h3>
+              </div>
+              <div class="grid-3">
+                <label>新鲜煅后焦 m (t)<input type="number" step="10" data-path="screening.m_fresh_t" /></label>
+                <label>筛上返回 n (t)<input type="number" step="1" data-path="screening.n_oversize_return_t" /></label>
+                <label>筛分粉尘损失(%)<input type="number" step="0.1" data-path="screening.dust_loss_pct" /></label>
+                <label>粒级边界 d1 (mm)<input type="number" step="0.5" data-path="screening.d1_mm" /></label>
+                <label>粒级边界 d2 (mm)<input type="number" step="0.5" data-path="screening.d2_mm" /></label>
+                <label>粒级边界 d3 (mm)<input type="number" step="0.5" data-path="screening.d3_mm" /></label>
+                <label>粗仓 a 占比(%)<input type="number" step="0.5" data-path="screening.share_a_pct" /></label>
+                <label>中仓 b 占比(%)<input type="number" step="0.5" data-path="screening.share_b_pct" /></label>
+                <label>细仓 c 占比(%)<input type="number" step="0.5" data-path="screening.share_c_pct" /></label>
+              </div>
+              <p class="hint" style="margin:8px 0 4px;">各仓内粒级组成 (%)，每行合计 100。粗 = d2–d1，中 = d3–d2，细 = &lt; d3。</p>
+              <div class="table-wrap">
+                <table class="data-table unc-table">
+                  <thead><tr><th>仓</th><th class="num">粗</th><th class="num">中</th><th class="num">细</th></tr></thead>
+                  <tbody>
+                    <tr><td>粗仓 a</td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_a.0" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_a.1" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_a.2" /></td></tr>
+                    <tr><td>中仓 b</td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_b.0" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_b.1" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_b.2" /></td></tr>
+                    <tr><td>细仓 c</td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_c.0" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_c.1" /></td>
+                      <td class="num"><input type="number" step="0.5" data-path="screening.P_c.2" /></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="grid-3" style="margin-top:8px;">
+                <label>细料中 &lt;0.075mm 占比(%)<input type="number" step="0.5" data-path="screening.fine_lt75um_pct" /></label>
+              </div>
+              <div id="screenResultBox" class="note-bar" style="margin-top:8px;">--</div>
+            </div>
+
             <div class="form-section" id="sec-stage02">
               <div class="section-title-row">
-                <h3>02 闭路磨粉分级</h3>
+                <h3>02 闭路磨粉分级（给料取自细仓 c）</h3>
                 <select data-path="grinding_op.mill_type" class="compact-select" style="width:auto;">
-                  <option value="ball_mill">球磨机 + 选粉机</option>
                   <option value="vertical_roller_mill">立磨 VRM + 动态分级</option>
+                  <option value="ball_mill">球磨机 + 选粉机</option>
                 </select>
               </div>
               <div class="grid-3">
@@ -236,15 +277,18 @@
               </div>
               <div id="recipeSumNote" class="note-bar">当前七路骨料合计: 100.0%</div>
               <div class="grid-3">
-                <label>粗焦 5-8mm(%)<input type="number" step="0.5" data-path="recipe_weights.wt_coarse_coke_pct" /></label>
-                <label>中1 2-5mm(%)<input type="number" step="0.5" data-path="recipe_weights.wt_medium_coke_pct" /></label>
-                <label>中2 0.075-2(%)<input type="number" step="0.5" data-path="recipe_weights.wt_fine_coke_pct" /></label>
-                <label>球磨粉(%)<input type="number" step="0.5" data-path="recipe_weights.wt_mill_fines_pct" /></label>
+                <label>粗料 a(%)<input type="number" step="0.5" data-path="recipe_weights.wt_coarse_coke_pct" /></label>
+                <label>中料 b(%)<input type="number" step="0.5" data-path="recipe_weights.wt_medium_coke_pct" /></label>
+                <label>细料 c(%)<input type="number" step="0.5" data-path="recipe_weights.wt_fine_coke_pct" /></label>
+                <label>磨粉(%)<input type="number" step="0.5" data-path="recipe_weights.wt_mill_fines_pct" /></label>
                 <label>收尘粉(%)<input type="number" step="0.5" data-path="recipe_weights.wt_baghouse_dust_pct" /></label>
                 <label>生碎返回(%)<input type="number" step="0.5" data-path="recipe_weights.wt_green_scrap_pct" /></label>
-                <label>残极配比(%)<input type="number" step="0.5" data-path="recipe_weights.wt_baked_scrap_pct" /></label>
-                <label>残极含Na(ppm)<input type="number" step="50" data-path="scrap_props.Na_butt_ppm" /></label>
+                <label>熟碎(%)<input type="number" step="0.5" data-path="recipe_weights.wt_baked_scrap_pct" /></label>
+                <label>熟碎中残极占比 β (0–1)<input type="number" step="0.05" min="0" max="1" data-path="scrap_props.spent_butt_ratio" /></label>
                 <label>压实指数 K_cpm<input type="number" step="0.2" data-path="paste_target.K_cpm" /></label>
+                <label>残极 Na(ppm)<input type="number" step="50" data-path="scrap_props.Na_butt_ppm" /></label>
+                <label>残极 F(ppm)<input type="number" step="100" data-path="scrap_props.F_butt_ppm" /></label>
+                <label>残极灰分(%)<input type="number" step="0.05" data-path="scrap_props.Ash_butt_wt_pct" /></label>
               </div>
               <div class="slider-row" style="margin-top:8px;">
                 <label>实际新沥青配比(占糊料%): <strong id="lbl_pitch_ratio">14.95%</strong></label>
@@ -272,6 +316,11 @@
                 <label>中间相 QI(%)<input type="number" step="0.2" data-path="pitch.mesophase_QI_wt_pct" /></label>
                 <label>残炭结焦值(%)<input type="number" step="0.5" data-path="pitch.coking_value_wt_pct" /></label>
                 <label>喷洒油温(°C)<input type="number" step="2" data-path="pitch.T_pitch_spray_C" /></label>
+                <label>沥青灰分(%)<input type="number" step="0.02" data-path="pitch.Ash_wt_pct" /></label>
+                <label>沥青硫分 S(%)<input type="number" step="0.05" data-path="pitch.S_wt_pct" /></label>
+                <label>沥青 Na(ppm)<input type="number" step="10" data-path="pitch.Na_ppm" /></label>
+                <label>沥青 Fe(ppm)<input type="number" step="10" data-path="pitch.Fe_ppm" /></label>
+                <label>沥青密度(g/cm³)<input type="number" step="0.01" data-path="pitch.rho_pitch_solid_g_cm3" /></label>
               </div>
               <div id="labViscosityFields" class="grid-2 hidden" style="margin-top:8px;">
                 <label>实测点1 温度 T1(°C)<input type="number" step="5" data-path="pitch.T_visc_1_C" /></label>
@@ -284,8 +333,6 @@
                 <h3>05B 预热、混捏设备与糊料冷却</h3>
                 <select id="in_kneader_type" data-path="kneader_cooler.kneader_type" class="compact-select" style="width:auto;">
                   <option value="batch_sigma_kneader">中国式间歇式混捏锅 (Σ桨)</option>
-                  <option value="twin_shaft_continuous">双轴连续混捏机</option>
-                  <option value="intensive_mixer">强力逆流混捏机</option>
                 </select>
               </div>
 
@@ -425,7 +472,9 @@
                 <label>基础环保(元/t)<input type="number" step="5" data-econ="env_base_rmb_t" /></label>
                 <label>动态脱硫(元/%S·t)<input type="number" step="2" data-econ="desulfurization_rmb_per_pct_s_t" /></label>
                 <label>废阳极残值(元/t)<input type="number" step="50" data-econ="reject_scrap_value_rmb_t" /></label>
-                <label>电解基准压降(mV)<input type="number" step="10" data-econ="smelter_base_voltage_drop_mv" /></label>
+                <label>电解阳极电流密度(A/cm²)<input type="number" step="0.02" data-econ="smelter_current_density_A_cm2" /></label>
+                <label>阳极等效导电长度(m)<input type="number" step="0.02" data-econ="anode_effective_conduction_length_m" /></label>
+                <label>电解残极率(%)<input type="number" step="1" data-econ="smelter_butt_ratio_pct" /></label>
                 <label>电解网电价(元/kWh)<input type="number" step="0.02" data-econ="smelter_electricity_rmb_kwh" /></label>
               </div>
             </div>

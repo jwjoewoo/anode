@@ -155,6 +155,7 @@ def simulate_proportioning(
     ash_bs = r_butt * scrap.Ash_butt_wt_pct + (1.0 - r_butt) * agg.Ash_coke_wt_pct
     fe_bs = r_butt * scrap.Fe_butt_ppm + (1.0 - r_butt) * agg.Fe_coke_ppm
     ca_bs = r_butt * scrap.Ca_butt_ppm + (1.0 - r_butt) * agg.Ca_coke_ppm
+    f_bs = r_butt * scrap.F_butt_ppm
 
     m_virg = Wc + Wm + Wf
     na_gs = 0.8 * agg.Na_coke_ppm + 0.2 * na_bs
@@ -172,6 +173,7 @@ def simulate_proportioning(
     v_blend = wavg(agg.V_coke_ppm, agg.V_coke_ppm, agg.V_coke_ppm, agg.V_coke_ppm, scrap.V_bs_ppm)
     ni_blend = wavg(agg.Ni_coke_ppm, agg.Ni_coke_ppm, agg.Ni_coke_ppm, agg.Ni_coke_ppm, scrap.Ni_bs_ppm)
     fe_blend = wavg(agg.Fe_coke_ppm, agg.Fe_mill_ppm, agg.Fe_bh_ppm, agg.Fe_mill_ppm, fe_bs)
+    f_blend = wavg(0.0, 0.0, 0.0, 0.0, f_bs)
 
     shrink_conflict = (Wbs / 100.0) * ((m_virg + Wmf) / 100.0) * (agg.under_calcined_coke_pct / 10.0)
 
@@ -221,4 +223,5 @@ def simulate_proportioning(
         Fe_blend_ppm=round(fe_blend, 1),
         baking_shrinkage_conflict_index=round(shrink_conflict, 3),
         risk_flags=risk_flags,
+        F_blend_ppm=round(f_blend, 1),
     )

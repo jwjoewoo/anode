@@ -55,9 +55,10 @@ export const KB_CHAPTERS = [
     ],
     outputs: [
       { name: "BABD (焙烧体积密度)", unit: "g/cm³", threshold: "≥ 1.53 (优选 ≥ 1.55)", meaning: "直接决定阳极机械强度、孔隙率与单位体积碳素装入量" },
-      { name: "比电阻 (电阻率)", unit: "μΩ·m", threshold: "≤ 60.0 (优选 ≤ 55)", meaning: "每升高 1 μΩ·m 约增电解槽压降 5.7 mV、多耗直流电 ~18 kWh/t-Al" },
+      { name: "比电阻 (电阻率)", unit: "μΩ·m", threshold: "≤ 60.0 (优选 ≤ 55)", meaning: "炭块压降 ΔV = Δρ·J·L；按 J = 0.80 A/cm²、L = 0.40 m，每升高 1 μΩ·m 约增 3.2 mV、约 10 kWh/t-Al" },
       { name: "CO₂ / 空气反应性残余率", unit: "%", threshold: "CO₂ ≥ 83% · Air ≥ 75%", meaning: "表征晶型微晶匹配度及 Na/V/Ni/Fe/Ca 催化选择性掉渣损失" },
-      { name: "估算吨铝净炭耗", unit: "kg-C/t-Al", threshold: "≤ 410 kg/t-Al", meaning: "耦合电化学当量 (334)、过量消耗、CO₂ 掉渣与空气烧损的最终指标" },
+      { name: "估算吨铝净炭耗", unit: "kg-C/t-Al", threshold: "≤ 410 kg/t-Al", meaning: "耦合电化学当量 (334)、过量消耗、CO₂ 掉渣与空气烧损的最终指标；毛耗 = 净耗 / (1 - 残极率)" },
+      { name: "熟块灰分 / S / Na / Ca / V / Ni / Fe / F", unit: "% / ppm", threshold: "-", meaning: "元素质量平衡：骨料（含熟碎中残极 β）+ 沥青，除以焙烧后质量；非挥发元素全部保留，沥青 S 按结焦率保留，F 按保留系数（默认 1.0，上限）" },
     ],
     pitfalls: [
       "生坯体密 GABD 在生产线上位于成型出口、冷却水槽入口前的干态工位称重测尺，水冷吸水只会增加转运湿重并埋下入焙烧炉蒸汽剥落隐患，绝不能把吸水量算成 GABD 升高。",
@@ -131,6 +132,75 @@ export const KB_CHAPTERS = [
     ],
   },
   {
+    id: "kb-01b",
+    code: "01b",
+    category: "process",
+    title: "01b 中碎筛分（闭路破碎 · 纯质量守恒）",
+    module: "crushing_screening_model/",
+    jumpMode: "single",
+    jumpTab: "stage02_04",
+    jumpSection: "sec-stage01b",
+    tags: ["中碎筛分", "筛上返回", "粒级边界可调", "仓内混料矩阵", "磨粉给料"],
+    summary:
+      "煅后焦经破碎后过筛，大于 d1 的筛上物 n 返回破碎，其余分入粗仓 a、中仓 b、细仓 c。各仓占比和每个仓里实际夹带的粗/中/细颗粒比例全部手动输入。本模块只用质量守恒，不含任何经验常数；算出的三仓粒度分布直接替换配料模块原来写死的超粒/欠粒假设，细仓的分布同时作为磨粉给料。",
+    upstream: "罐式炉煅烧或外购煅后焦（只用到质量，不改变化学成分）",
+    downstream: "粗/中/细三仓 40 级粒度分布 → 04 配料；细仓分布（d50、RR 指数 n、<0.075 mm 占比）→ 02 磨粉给料；各仓供需差额与磨粉抽取比例 → 诊断",
+    equations: [
+      {
+        name: "闭路破碎筛分质量平衡",
+        nature: "守恒定律",
+        formula:
+          "筛分给料 F = m + n，循环负荷 CL = n / m\n" +
+          "产品 a + b + c = m × (1 - 粉尘损失率)，粉尘部分计入收尘\n" +
+          "各仓产量 M_k = s_k × 产品量",
+        note: "稳态下筛上物 n 只在破碎机与筛子之间循环，不进入产品。",
+      },
+      {
+        name: "仓内混料矩阵与真实粒级产出",
+        nature: "守恒定律",
+        formula:
+          "P_kj = 第 k 仓中真实属于粒级 j 的颗粒占比（每行合计 100%）\n" +
+          "真实粒级 j 的总产出 M_j_true = Σ_k M_k × P_kj\n" +
+          "粒级 j 的筛分效率 E_j = M_j × P_jj / M_j_true",
+        note: "粒级定义：粗 = d2–d1，中 = d3–d2，细 = < d3（无下限）。默认粗仓夹带 9% 中颗粒和 3% 细颗粒、中仓夹带 12% 细颗粒。",
+      },
+      {
+        name: "各仓 40 级粒度分布",
+        nature: "守恒定律",
+        formula:
+          "w_k(d) = Σ_j P_kj × φ_j(d)\n" +
+          "φ_粗、φ_中：粒级内对数均匀；φ_细：(1 - f75) 对数均匀于 75 μm–d3 + f75 对数均匀于 2–75 μm",
+        note: "粒级内的分布形状是唯一的假设项（对数均匀），f75 为细料中小于 0.075 mm 的占比，可输入。",
+      },
+      {
+        name: "供需核对与磨粉抽取",
+        nature: "守恒定律",
+        formula:
+          "需求_k = 产品量 × 配方权重_k / (粗 + 中 + 细 + 磨粉权重)\n" +
+          "细仓差额 = M_c - (配方细料需求 + 磨粉给料需求)\n" +
+          "磨粉抽取比例 q = 磨粉需求 / M_c",
+        note: "差额只作诊断，不改配方；缺口超过产品量 1% 时给出告警。",
+      },
+    ],
+    parameters: [
+      { field: "screening.m_fresh_t / n_oversize_return_t", name: "新鲜煅后焦量 m / 筛上返回量 n", unit: "t", range: "n/m 一般 < 40%", effect: "决定循环负荷；不影响产品粒度分布本身" },
+      { field: "screening.d1_mm / d2_mm / d3_mm", name: "粒级边界", unit: "mm", range: "默认 8 / 5 / 2，可设 10 / 6 / 2 等", effect: "同步决定配料模块的粗/中/细粒级范围" },
+      { field: "screening.share_a/b/c_pct", name: "粗/中/细仓占比", unit: "%", range: "合计 100", effect: "与配方需求对比得出各仓盈亏" },
+      { field: "screening.P_a / P_b / P_c", name: "仓内粗/中/细组成", unit: "%", range: "每行合计 100", effect: "混料越多，配料实际级配越偏离设计，堆积密度与沥青需求随之变化" },
+      { field: "screening.fine_lt75um_pct", name: "细料中 <0.075 mm 占比", unit: "%", range: "0–60", effect: "影响细仓分布和磨粉给料粒度" },
+    ],
+    outputs: [
+      { name: "screening_efficiency_pct (粗/中/细)", unit: "%", threshold: "低于 80% 告警", meaning: "真实属于该粒级的颗粒中，进入对应仓的比例" },
+      { name: "circulating_load_pct", unit: "%", threshold: "高于 40% 告警", meaning: "筛上返回量与新鲜料之比" },
+      { name: "surplus_a/b/c_t", unit: "t", threshold: "缺口 > 产品量 1% 告警", meaning: "筛分产出与配方需求之差" },
+      { name: "mill_draw_from_c_pct", unit: "%", threshold: "-", meaning: "细仓中被抽去磨粉的比例" },
+    ],
+    pitfalls: [
+      "粗仓、中仓里夹带的细颗粒会让配料的实际级配比设计更细，同样的配方比例下堆积密度和最佳沥青量都会变；换筛网或筛网磨损后应重新填写仓内组成。",
+      "粒级边界改成 10 / 6 / 2 时，配料模块的粗/中/细范围会跟着变，不需要另外修改。",
+    ],
+  },
+  {
     id: "kb-02",
     code: "02",
     category: "process",
@@ -142,7 +212,7 @@ export const KB_CHAPTERS = [
     tags: ["球磨机", "立磨VRM", "28级PBM", "铁磨损污染", "选择性破碎"],
     summary:
       "在 28 级对数粒径网格上建立闭路粉磨系统（3 串联全混釜磨机 + Plitt 高效选粉机回粉循环），对比球磨机（冲击+研磨，宽分布、高球磨电耗、钢球铁磨损）与立磨 VRM（料床高压挤压，窄分布、多棱角、低超细粉、低电耗），并显式追踪正常焦、欠烧韧性焦、高硫脆性焦三族群选择性富集。",
-    upstream: "Stage 01 输出的真密度、颗粒气孔率、欠烧比例、爆米花比例、微量元素 Fe/S/Ash",
+    upstream: "Stage 01 输出的真密度、颗粒气孔率、欠烧比例、爆米花比例、微量元素 Fe/S/Ash；给料粒度取自 01b 筛分细仓 c（d50、RR 指数、<0.075 mm 占比）。平台默认磨粉设备为立磨，单工况默认按目标 -75 μm 自动反算选粉机转速；批次波动模式下选粉机转速固定在额定工况值，细度随来料波动",
     downstream: "向 Stage 03/04 输出 28 级细粉粒度分布、-75μm/-45μm/-10μm 比例、Blaine 比表面积、球形度 ψ、电耗 kWh/t 及钢球磨损新增 Fe_ppm",
     equations: [
       {
@@ -647,7 +717,7 @@ export const KB_CHAPTERS = [
         nature: "动力学与本构",
         formula:
           "anode_cost_t_Al = (net_carbon_kg_t_Al / 1000) · total_cost_rmb_t\n" +
-          "ΔV_mV = V_base_mV · (ρ_el / 54.0 - 1.0),  ΔE_kWh_t_Al = 3.17 · ΔV_mV\n" +
+          "ΔV_mV = (ρ_el - 54) × 1e-6 × J[A/m²] × L_eff[m] × 1000,  ΔE_kWh_t_Al = 3.17 · ΔV_mV\n" +
           "comprehensive_cost_t_Al = anode_cost_t_Al + ΔE_kWh_t_Al · P_elec_smelter",
         note: "把阳极自身“廉价但高耗/高阻”的内部代价显性化为电解槽电费溢价，防止片面压低阳极售价却推高电解总成本。",
       },
@@ -662,7 +732,9 @@ export const KB_CHAPTERS = [
     parameters: [
       { field: "green_coke_price_rmb_t / purchased_cpc_price_rmb_t", name: "生焦 / 外购煅后焦单价", unit: "元/t", range: "市场价", effect: "最大宗成本项，直接决定自煅烧 vs. 外购煅后焦盈亏平衡点" },
       { field: "desulfurization_rmb_per_pct_s_t", name: "动态脱硫边际成本系数", unit: "元/(%S·t)", range: "20–80", effect: "量化高硫焦造成的碱法/石灰石-石膏湿法脱硫运行代价" },
-      { field: "smelter_base_voltage_drop_mv / smelter_electricity_rmb_kwh", name: "电解基准压降与电解网电价", unit: "mV / 元/kWh", range: "280–340 / 0.35–0.65", effect: "决定电阻率超标导致的吨铝电费惩罚权重" },
+      { field: "smelter_current_density_A_cm2 / anode_effective_conduction_length_m", name: "阳极电流密度与等效导电长度", unit: "A/cm² / m", range: "0.7–0.9 / 0.3–0.5", effect: "由几何计算炭块欧姆压降：默认每升高 1 μΩ·m 约 +3.2 mV" },
+      { field: "smelter_butt_ratio_pct", name: "电解残极率", unit: "%", range: "15–25", effect: "吨铝毛耗 = 净耗 / (1 - 残极率)" },
+      { field: "smelter_electricity_rmb_kwh", name: "电解网电价", unit: "元/kWh", range: "0.35–0.65", effect: "决定电阻率导致的吨铝电费差异" },
     ],
     outputs: [
       { name: "total_cost_rmb_t / cash_variable_cost_rmb_t", unit: "元/t", threshold: "-", meaning: "每吨合格熟阳极的完全制造成本与不含折旧现金成本" },

@@ -76,6 +76,14 @@ class CoalTarPitchInput:
     visc_1_mPa_s: float = 1089.0
     T_visc_2_C: float = 180.0
     visc_2_mPa_s: float = 311.0
+    # Pitch impurities (typical modified coal-tar pitch defaults; replace with lab analysis)
+    Ash_wt_pct: float = 0.20
+    S_wt_pct: float = 0.50
+    Na_ppm: float = 40.0
+    Ca_ppm: float = 30.0
+    Fe_ppm: float = 150.0
+    V_ppm: float = 0.0
+    Ni_ppm: float = 0.0
 
     def __post_init__(self) -> None:
         _check_range("softening_point_C", self.softening_point_C, 85.0, 135.0)

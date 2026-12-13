@@ -86,6 +86,9 @@ class VirginAggregatesAndFinesInput:
     Ash_bh_wt_pct: float = 0.801
     Na_bh_ppm: float = 162.3
     Fe_bh_ppm: float = 577.2
+    screen_psd_coarse_40: Optional[List[float]] = None
+    screen_psd_medium_40: Optional[List[float]] = None
+    screen_psd_fine_40: Optional[List[float]] = None
 
     @classmethod
     def from_upstream_outputs(
@@ -157,6 +160,7 @@ class ScrapPropertiesInput:
     S_bs_wt_pct: float = 1.95
     V_bs_ppm: float = 295.0
     Ni_bs_ppm: float = 170.0
+    F_butt_ppm: float = 1200.0
 
 
 @dataclass
@@ -195,3 +199,4 @@ class ProportioningOutput:
     Fe_blend_ppm: float
     baking_shrinkage_conflict_index: float
     risk_flags: List[str] = field(default_factory=list)
+    F_blend_ppm: float = 0.0

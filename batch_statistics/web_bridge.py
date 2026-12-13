@@ -44,9 +44,22 @@ class EconomicConfig:
     annual_capacity_kt: float = 300.0
     smelter_base_voltage_drop_mv: float = 310.0
     smelter_electricity_rmb_kwh: float = 0.45
+    smelter_butt_ratio_pct: float = 20.0
+    smelter_current_density_A_cm2: float = 0.80
+    anode_effective_conduction_length_m: float = 0.40
 
 
 RISK_FLAG_GLOSSARY: Dict[str, Dict[str, str]] = {
+    # Stage 01b: Crushing & Screening
+    "LOW_SCREENING_EFFICIENCY_COARSE": {"level": "warn", "title": "粗粒级筛分效率偏低", "advice": "真实粗颗粒有较多进入了中仓/细仓，请检查筛网磨损、给料量是否超过筛分能力。"},
+    "LOW_SCREENING_EFFICIENCY_MEDIUM": {"level": "warn", "title": "中粒级筛分效率偏低", "advice": "真实中颗粒有较多夹带在粗仓或落入细仓，配方中的中粒级实际含量会偏离设定。"},
+    "LOW_SCREENING_EFFICIENCY_FINE": {"level": "warn", "title": "细粒级筛分效率偏低", "advice": "大量小于 d3 的细料混在粗仓/中仓里，请检查筛分时间与筛网堵孔。"},
+    "HIGH_CRUSHER_CIRCULATING_LOAD": {"level": "warn", "title": "破碎循环负荷偏高", "advice": "筛上物返回量 n 超过新料 m 的 40%，请检查破碎机排料口间隙。"},
+    "SCREEN_SUPPLY_DEFICIT_COARSE": {"level": "warn", "title": "粗仓供料不足", "advice": "配方对粗料的需求超过筛分产出的粗仓量（差额 > 1%），需调整破碎筛分或配方。"},
+    "SCREEN_SUPPLY_DEFICIT_MEDIUM": {"level": "warn", "title": "中仓供料不足", "advice": "配方对中料的需求超过筛分产出的中仓量（差额 > 1%）。"},
+    "SCREEN_SUPPLY_DEFICIT_FINE": {"level": "warn", "title": "细仓供料不足", "advice": "细仓产量不足以同时供应配方细料和磨粉给料（差额 > 1%）。"},
+    "SCREEN_SHARES_NORMALIZED": {"level": "warn", "title": "筛分三仓占比合计不为 100%", "advice": "已按比例自动归一化，建议修正输入。"},
+    "SCREEN_MATRIX_ROW_NORMALIZED": {"level": "warn", "title": "仓内粒级组成合计不为 100%", "advice": "某一仓的粗/中/细占比合计不是 100%，已自动归一化。"},
     # Stage 01: Calcination
     "CORE_UNDER_CALCINED": {"level": "fail", "title": "罐心焦严重欠烧", "advice": "适当降低单罐排料量或提高2/8火道温度，延长1200°C以上高温停留时间。"},
     "BIMODAL_SHRINKAGE_TRAP": {"level": "fail", "title": "双峰欠烧与后收缩陷阱", "advice": "罐壁与罐心真密度分化过大，入焙烧炉后会产生骨料二次后收缩微裂纹。"},
@@ -250,6 +263,12 @@ def qc_config_from_dict(data: Optional[Dict[str, Any]]) -> QCSamplingConfig:
     )
 
 
+def _anode_carbon_drop_delta_mv(rho_uohm_m: float, econ: EconomicConfig, rho_ref_uohm_m: float = 54.0) -> float:
+    """Ohmic carbon-body voltage-drop shift vs a 54 uOhm*m reference: dV = d(rho) * J * L_eff (mV)."""
+    j_a_m2 = econ.smelter_current_density_A_cm2 * 1.0e4
+    return (rho_uohm_m - rho_ref_uohm_m) * 1.0e-6 * j_a_m2 * econ.anode_effective_conduction_length_m * 1000.0
+
+
 def compute_mechanistic_economics(
     cfg: FullChainConfig,
     res: FullChainResult,
@@ -413,7 +432,7 @@ def compute_mechanistic_economics(
     # Smelter comprehensive cost per t-Al
     net_c = s08.net_carbon_kg_t_Al
     anode_cost_per_t_al = (net_c / 1000.0) * total_cost_rmb_t
-    delta_mv = econ.smelter_base_voltage_drop_mv * (s08.electrical_resistivity_uOhm_m / 54.0 - 1.0)
+    delta_mv = _anode_carbon_drop_delta_mv(s08.electrical_resistivity_uOhm_m, econ)
     delta_kwh_t_al = 3.17 * delta_mv
     voltage_penalty_rmb_t_al = delta_kwh_t_al * econ.smelter_electricity_rmb_kwh
     comprehensive_cost_rmb_t_al = anode_cost_per_t_al + voltage_penalty_rmb_t_al
@@ -472,6 +491,8 @@ def compute_mechanistic_economics(
             "delta_kwh_per_t_al": round(delta_kwh_t_al, 1),
             "voltage_penalty_rmb_t_al": round(voltage_penalty_rmb_t_al, 1),
             "comprehensive_cost_rmb_t_al": round(comprehensive_cost_rmb_t_al, 1),
+            "gross_anode_consumption_kg_t_Al": round(net_c / max(1.0 - econ.smelter_butt_ratio_pct / 100.0, 0.05), 1),
+            "butt_return_kg_t_Al": round(net_c / max(1.0 - econ.smelter_butt_ratio_pct / 100.0, 0.05) - net_c, 1),
         },
     }
 
@@ -554,6 +575,7 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
     c3.baghouse_streams.butt_stream_enabled = True
     c3.baghouse_streams.Na_butt_dust_ppm = 2400.0
     c3.scrap_props.Na_butt_ppm = 1350.0
+    c3.scrap_props.spent_butt_ratio = 0.5
     c3.pitch.actual_new_pitch_paste_wt_pct = 14.85
     e3 = EconomicConfig(green_coke_price_rmb_t=2050.0, butts_price_rmb_t=2750.0)
 
@@ -600,8 +622,8 @@ def _build_presets() -> Dict[str, Dict[str, Any]]:
             "economics": _to_json_safe(e1),
         },
         "purchased_cpc_vrm": {
-            "name": "外购煅后焦 + 立磨节能稳产方案",
-            "description": "跳过煅烧工序直购煅后焦，采用立磨分级与失重秤稳流给料。",
+            "name": "外购煅后焦直投方案",
+            "description": "跳过罐式炉煅烧，直接录入外购煅后焦检斤指标；立磨制粉 + 失重秤稳流给料。",
             "config": full_chain_config_to_dict(c2),
             "economics": _to_json_safe(e2),
         },
@@ -719,7 +741,7 @@ def compute_batch_economics_summary(
     batch_anode_cost_t = nom_cost + extra_reject_penalty
 
     anode_cost_t_al = (net_c_mean / 1000.0) * batch_anode_cost_t
-    delta_mv = econ.smelter_base_voltage_drop_mv * (res_mean / 54.0 - 1.0)
+    delta_mv = _anode_carbon_drop_delta_mv(res_mean, econ)
     volt_pen = 3.17 * delta_mv * econ.smelter_electricity_rmb_kwh
     batch_smelter_cost = anode_cost_t_al + volt_pen
     nom_smelter_cost = nom_econ["smelter_impact"]["comprehensive_cost_rmb_t_al"]

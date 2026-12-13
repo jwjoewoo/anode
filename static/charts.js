@@ -33,6 +33,9 @@ export function renderMechanisticPFD(container, result, economics, riskGlossary,
   const s08 = result.stage08_baking;
   const mb = economics.mass_balance;
   const isPurchased = result.coke_source_mode === "purchased_cpc";
+  const scr = result.stage00_screening;
+  const scrFlags = (result.stage_risk_flags && result.stage_risk_flags.stage01b_screening) || [];
+  const s02MillTitle = "02 磨粉分级";
 
   const statusColors = {
     normal: { fill: "#f8fafc", stroke: "#2563eb", badge: "#dcfce7", badgeText: "#15803d", label: "正常" },
@@ -53,8 +56,17 @@ export function renderMechanisticPFD(container, result, economics, riskGlossary,
     },
     {
       tab: "stage02_04",
+      section: "sec-stage01b",
+      title: "01b 中碎筛分",
+      line1: scr ? `循环 ${scr.circulating_load_pct.toFixed(0)}% | a/b/c ${scr.bin_share_pct.a.toFixed(0)}/${scr.bin_share_pct.b.toFixed(0)}/${scr.bin_share_pct.c.toFixed(0)}` : "--",
+      line2: scr ? `筛效 粗${scr.screening_efficiency_pct.coarse.toFixed(0)} 中${scr.screening_efficiency_pct.medium.toFixed(0)} 细${scr.screening_efficiency_pct.fine.toFixed(0)}%` : "--",
+      status: stageBadgeStatus(scrFlags, riskGlossary),
+      flagCount: scrFlags.length,
+    },
+    {
+      tab: "stage02_04",
       section: "sec-stage02",
-      title: "02 磨粉分级",
+      title: s02MillTitle,
       line1: `-75μm ${s02.minus_75um_pct.toFixed(1)}% | 比表 ${Math.round(s02.blaine_ssa_cm2_g)}`,
       line2: `电耗 ${s02.specific_energy_kWh_t.toFixed(1)} kWh/t | +Fe ${s02.delta_Fe_wear_ppm.toFixed(0)}`,
       status: stageBadgeStatus(s02.risk_flags, riskGlossary),

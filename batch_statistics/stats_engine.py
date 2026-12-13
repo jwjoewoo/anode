@@ -127,6 +127,12 @@ def _compute_cpk(mean: float, std: float, spec: YS285SpecLimit) -> Optional[floa
     return round(min(cands), 3) if cands else None
 
 
+def _freeze_separator(cfg: FullChainConfig, nominal_res: FullChainResult) -> None:
+    """Within one production batch the separator speed is held constant: fineness fluctuates with feed."""
+    cfg.grinding_op.auto_tune_separator_rpm = False
+    cfg.grinding_op.N_sep_rpm = float(nominal_res.stage02_grinding.N_sep_rpm_used)
+
+
 def _run_sigma_point(
     base_cfg: FullChainConfig,
     nominal_res: FullChainResult,
@@ -160,6 +166,7 @@ def _run_sigma_point(
         for sign in (-1.0, 1.0):
             c = deepcopy(base_cfg)
             c.calciner_solver = fast_solver
+            _freeze_separator(c, nominal_res)
             if u.param_path == "dynamic_baghouse_flushing":
                 c.baghouse_instant_pct = r_min if sign < 0 else r_max
             elif u.param_path == "pit_layer_stratification":
@@ -263,6 +270,7 @@ def simulate_batch_statistics(
     fast_solver = SolverConfig(Nx=17, Nz_heat=120, Nz_cool=50)
     for c in configs:
         c.calciner_solver = fast_solver
+        _freeze_separator(c, nominal_res)
     stage_cache: Dict[object, object] = {}
     results = [run_full_chain(c, stage_cache=stage_cache) for c in configs]
 

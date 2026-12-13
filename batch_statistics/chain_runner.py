@@ -16,6 +16,7 @@ from baghouse_dust_model import (
     UpstreamFinesBaseInput,
     simulate_baghouse_dust,
 )
+from crushing_screening_model import ScreeningInput, ScreeningOutput, simulate_screening
 from fine_grinding_model import (
     BallMillConfig,
     CalcinedCokeFeedInput,
@@ -139,7 +140,16 @@ class FullChainConfig:
     calciner_solver: SolverConfig = field(default_factory=SolverConfig)
     purchased_cpc: PurchasedCPCInput = field(default_factory=PurchasedCPCInput)
 
-    grinding_op: CircuitOperatingInput = field(default_factory=CircuitOperatingInput)
+    screening: ScreeningInput = field(default_factory=ScreeningInput)
+
+    grinding_op: CircuitOperatingInput = field(
+        default_factory=lambda: CircuitOperatingInput(
+            mill_type="vertical_roller_mill",
+            Q_air_m3_h=28000.0,
+            target_minus_75um_pct=65.0,
+            auto_tune_separator_rpm=True,
+        )
+    )
     ball_mill: BallMillConfig = field(default_factory=BallMillConfig)
     vrm: VerticalRollerMillConfig = field(default_factory=VerticalRollerMillConfig)
     grinding_solver: GrindingSolverConfig = field(default_factory=GrindingSolverConfig)
@@ -148,12 +158,15 @@ class FullChainConfig:
     baghouse_dosing: DosingAndBlendingInput = field(default_factory=DosingAndBlendingInput)
 
     recipe_weights: RecipeWeightsInput = field(default_factory=RecipeWeightsInput)
-    scrap_props: ScrapPropertiesInput = field(default_factory=ScrapPropertiesInput)
+    # Baked scrap = (1 - beta) baked-anode rejects + beta spent butts; platform default beta = 0
+    scrap_props: ScrapPropertiesInput = field(default_factory=lambda: ScrapPropertiesInput(spent_butt_ratio=0.0))
     paste_target: PasteTargetInput = field(default_factory=PasteTargetInput)
     pitch: CoalTarPitchInput = field(default_factory=CoalTarPitchInput)
 
     preheater: PreheaterInput = field(default_factory=PreheaterInput)
-    kneader_cooler: KneaderAndCoolerInput = field(default_factory=KneaderAndCoolerInput)
+    kneader_cooler: KneaderAndCoolerInput = field(
+        default_factory=lambda: KneaderAndCoolerInput(kneader_type="batch_sigma_kneader", T_jacket_C=176.0)
+    )
     mold_geom: MoldGeometryInput = field(default_factory=MoldGeometryInput)
     vibro_op: VibroCompactorAndCoolingInput = field(default_factory=VibroCompactorAndCoolingInput)
     green_cooling: GreenCoolingProcessInput = field(default_factory=GreenCoolingProcessInput)
@@ -161,6 +174,8 @@ class FullChainConfig:
 
     baghouse_instant_pct: Optional[float] = None
     baghouse_state_mode: Literal["nominal", "arching_trough", "flushing_spike"] = "nominal"
+    # Fraction of butt-borne fluorine retained in the baked anode (1.0 = upper bound, no baking emission)
+    F_baking_retention_frac: float = 1.0
 
 
 @dataclass
@@ -177,6 +192,80 @@ class FullChainResult:
     stage_risk_flags: Dict[str, List[str]]
     all_risk_flags: List[str]
     kpis: Dict[str, float]
+    stage00_screening: Optional[ScreeningOutput] = None
+    screening_supply: Dict[str, float] = field(default_factory=dict)
+    baked_chemistry: Dict[str, float] = field(default_factory=dict)
+
+
+def _clip(v: float, lo: float, hi: float) -> float:
+    return min(max(float(v), lo), hi)
+
+
+def _freeze(x: Any) -> Any:
+    if isinstance(x, (list, tuple)):
+        return tuple(_freeze(v) for v in x)
+    if isinstance(x, dict):
+        return tuple(sorted((k, _freeze(v)) for k, v in x.items()))
+    return x
+
+
+def compute_screening_supply(scr: ScreeningOutput, recipe: RecipeWeightsInput) -> Dict[str, float]:
+    """Supply (screen bins) vs demand (recipe virgin-coke streams); ball-mill feed is drawn from the fine bin c."""
+    virgin = (
+        recipe.wt_coarse_coke_pct + recipe.wt_medium_coke_pct + recipe.wt_fine_coke_pct + recipe.wt_mill_fines_pct
+    )
+    virgin = max(virgin, 1e-9)
+    prod = scr.product_total_t
+    dem_a = prod * recipe.wt_coarse_coke_pct / virgin
+    dem_b = prod * recipe.wt_medium_coke_pct / virgin
+    dem_c_fine = prod * recipe.wt_fine_coke_pct / virgin
+    dem_mill = prod * recipe.wt_mill_fines_pct / virgin
+    sup = scr.bin_mass_t
+    return {
+        "demand_a_t": round(dem_a, 4),
+        "demand_b_t": round(dem_b, 4),
+        "demand_c_fine_t": round(dem_c_fine, 4),
+        "demand_mill_feed_t": round(dem_mill, 4),
+        "surplus_a_t": round(sup["a"] - dem_a, 4),
+        "surplus_b_t": round(sup["b"] - dem_b, 4),
+        "surplus_c_t": round(sup["c"] - (dem_c_fine + dem_mill), 4),
+        "mill_draw_from_c_pct": round(100.0 * dem_mill / max(sup["c"], 1e-9), 2),
+    }
+
+
+def compute_baked_anode_chemistry(
+    cfg: FullChainConfig, out_04: ProportioningOutput, out_08: BakedAnodeOutput
+) -> Dict[str, float]:
+    """Element mass balance per 100 kg dry aggregate -> baked anode.
+
+    Non-volatile species (ash, Na, Ca, V, Ni, Fe) are fully retained; pitch S is retained in
+    proportion to the effective coking yield; butt F is retained by F_baking_retention_frac.
+    """
+    m_remelt = out_04.remelted_old_pitch_kg_per_100kg
+    m_skel = 100.0 - m_remelt
+    w = cfg.pitch.actual_new_pitch_paste_wt_pct
+    m_new = 100.0 * w / (100.0 - w)
+    m_pitch = m_new + m_remelt
+    green_dry = m_skel + m_pitch
+    baked = green_dry * (1.0 - out_08.dry_mass_loss_pct / 100.0)
+    cv = out_08.effective_coking_value_pct / 100.0
+    p = cfg.pitch
+
+    def nonvol(x_skel: float, x_pitch: float) -> float:
+        return (m_skel * x_skel + m_pitch * x_pitch) / baked
+
+    return {
+        "Ash_wt_pct": round(nonvol(out_04.Ash_blend_wt_pct, p.Ash_wt_pct), 4),
+        "S_wt_pct": round((m_skel * out_04.S_blend_wt_pct + m_pitch * p.S_wt_pct * cv) / baked, 4),
+        "Na_ppm": round(nonvol(out_04.Na_blend_ppm, p.Na_ppm), 1),
+        "Ca_ppm": round(nonvol(out_04.Ca_blend_ppm, p.Ca_ppm), 1),
+        "V_ppm": round(nonvol(out_04.V_blend_ppm, p.V_ppm), 1),
+        "Ni_ppm": round(nonvol(out_04.Ni_blend_ppm, p.Ni_ppm), 1),
+        "Fe_ppm": round(nonvol(out_04.Fe_blend_ppm, p.Fe_ppm), 1),
+        "F_ppm": round(m_skel * out_04.F_blend_ppm * cfg.F_baking_retention_frac / baked, 1),
+        "basis_green_dry_kg": round(green_dry, 4),
+        "basis_baked_kg": round(baked, 4),
+    }
 
 
 def run_full_chain(
@@ -200,15 +289,29 @@ def run_full_chain(
         out_01 = cfg.purchased_cpc.to_calcined_output()
         k01 = ("s01_cpc", astuple(cfg.purchased_cpc))
 
-    # Stage 02: Fine Grinding
-    k02 = ("s02", k01, astuple(cfg.grinding_op), astuple(cfg.ball_mill), astuple(cfg.vrm), astuple(cfg.grinding_solver)) if (stage_cache is not None and k01 is not None) else None
+    # Stage 01b: Crushing & Screening (pure mass conservation)
+    k_scr = ("s01b", _freeze(astuple(cfg.screening))) if stage_cache is not None else None
+    if k_scr is not None and k_scr in stage_cache:
+        out_scr = stage_cache[k_scr]
+    else:
+        out_scr = simulate_screening(cfg.screening)
+        if k_scr is not None:
+            stage_cache[k_scr] = out_scr
+
+    # Stage 02: Fine Grinding (mill feed = fine bin c of the screen)
+    k02 = ("s02", k01, k_scr, astuple(cfg.grinding_op), astuple(cfg.ball_mill), astuple(cfg.vrm), astuple(cfg.grinding_solver)) if (stage_cache is not None and k01 is not None) else None
     if k02 is not None and k02 in stage_cache:
         out_02 = stage_cache[k02]
     else:
         uc = min(max(float(out_01.under_calcined_pct), 0.0), 95.0)
         op_puf = min(max(float(out_01.over_puffed_pct), 0.0), 95.0 - uc)
         feed_02 = CalcinedCokeFeedInput.from_calciner_output(
-            out_01, under_calcined_pct=uc, over_puffed_pct=op_puf
+            out_01,
+            under_calcined_pct=uc,
+            over_puffed_pct=op_puf,
+            feed_d50_um=_clip(out_scr.fine_bin_d50_um, 120.0, 1600.0),
+            feed_rr_n=_clip(out_scr.fine_bin_rr_n, 0.5, 2.5),
+            feed_fines_lt_75um_pct=_clip(out_scr.fine_bin_minus_75um_pct, 0.5, 80.0),
         )
         out_02 = simulate_grinding(feed_02, cfg.grinding_op, cfg.ball_mill, cfg.vrm, cfg.grinding_solver)
         if k02 is not None:
@@ -246,8 +349,22 @@ def run_full_chain(
         rho_pitch_g_cm3=cfg.pitch.rho_pitch_solid_g_cm3,
         setpoint_new_pitch_paste_wt_pct=cfg.pitch.actual_new_pitch_paste_wt_pct,
     )
-    agg_04 = VirginAggregatesAndFinesInput.from_upstream_outputs(out_01, out_02, out_03, cfg.baghouse_state_mode)
+    agg_04 = VirginAggregatesAndFinesInput.from_upstream_outputs(
+        out_01,
+        out_02,
+        out_03,
+        cfg.baghouse_state_mode,
+        screen_psd_coarse_40=list(out_scr.psd_a_40),
+        screen_psd_medium_40=list(out_scr.psd_b_40),
+        screen_psd_fine_40=list(out_scr.psd_c_40),
+        coarse_d_high_mm=cfg.screening.d1_mm,
+        coarse_d_low_mm=cfg.screening.d2_mm,
+        medium_d_high_mm=cfg.screening.d2_mm,
+        medium_d_low_mm=cfg.screening.d3_mm,
+        fine_d_high_mm=cfg.screening.d3_mm,
+    )
     out_04 = simulate_proportioning(recipe_04, agg_04, cfg.scrap_props, paste_target_04)
+    supply = compute_screening_supply(out_scr, recipe_04)
 
     # Stage 05: Preheating, Kneading & Paste Cooling
     up_05 = UpstreamRecipeStateInput.from_upstream_outputs(
@@ -300,9 +417,17 @@ def run_full_chain(
         anode_thickness_mm=min(cfg.mold_geom.width_mm, cfg.mold_geom.target_height_mm),
     )
     out_08 = simulate_anode_baking(up_08, cfg.baking_op)
+    chem = compute_baked_anode_chemistry(cfg, out_04, out_08)
+
+    scr_flags = list(out_scr.risk_flags)
+    tol = 0.01 * out_scr.product_total_t
+    for key, code in (("surplus_a_t", "COARSE"), ("surplus_b_t", "MEDIUM"), ("surplus_c_t", "FINE")):
+        if supply[key] < -tol:
+            scr_flags.append(f"SCREEN_SUPPLY_DEFICIT_{code}")
 
     stage_flags = {
         "stage01_calciner": list(out_01.risk_flags),
+        "stage01b_screening": scr_flags,
         "stage02_grinding": list(out_02.risk_flags),
         "stage03_baghouse": list(out_03.risk_flags),
         "stage04_proportioning": list(out_04.risk_flags),
@@ -337,6 +462,14 @@ def run_full_chain(
         "baking_crack_damage_index": out_08.baking_crack_damage_index,
         "natural_gas_Nm3_per_t": out_08.natural_gas_Nm3_per_t,
         "net_carbon_kg_t_Al": out_08.net_carbon_kg_t_Al,
+        "screen_circulating_load_pct": out_scr.circulating_load_pct,
+        "screen_eff_coarse_pct": out_scr.screening_efficiency_pct["coarse"],
+        "screen_eff_medium_pct": out_scr.screening_efficiency_pct["medium"],
+        "screen_eff_fine_pct": out_scr.screening_efficiency_pct["fine"],
+        "baked_ash_wt_pct": chem["Ash_wt_pct"],
+        "baked_S_wt_pct": chem["S_wt_pct"],
+        "baked_Na_ppm": chem["Na_ppm"],
+        "baked_F_ppm": chem["F_ppm"],
     }
 
     return FullChainResult(
@@ -352,4 +485,7 @@ def run_full_chain(
         stage_risk_flags=stage_flags,
         all_risk_flags=all_flags,
         kpis=kpis,
+        stage00_screening=out_scr,
+        screening_supply=supply,
+        baked_chemistry=chem,
     )

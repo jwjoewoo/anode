@@ -201,7 +201,20 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   document.getElementById("kpiResSub").textContent = `抗压 ${k.compressive_strength_MPa.toFixed(1)} MPa · 透气度 ${k.air_permeability_nPm.toFixed(2)} nPm`;
 
   document.getElementById("kpiReact").textContent = `${k.co2_reactivity_residue_pct.toFixed(1)}% / ${k.air_reactivity_residue_pct.toFixed(1)}%`;
-  document.getElementById("kpiReactSub").textContent = `CO₂掉渣率 ${s08.co2_dusting_pct.toFixed(2)}% · 混合Na ${Math.round(s04.Na_blend_ppm)} ppm`;
+  document.getElementById("kpiReactSub").textContent = `CO₂掉渣率 ${s08.co2_dusting_pct.toFixed(2)}% · 熟块Na ${res.baked_chemistry ? Math.round(res.baked_chemistry.Na_ppm) : "--"} ppm`;
+
+  // Screening result summary
+  const scr = res.stage00_screening;
+  const sup = res.screening_supply || {};
+  const scrBox = document.getElementById("screenResultBox");
+  if (scr) {
+    const sgn = (v) => (v >= 0 ? "+" : "") + Number(v).toFixed(2);
+    scrBox.innerHTML = `筛分给料 ${scr.screen_feed_t.toFixed(1)} t · 循环负荷 ${scr.circulating_load_pct.toFixed(1)}% · 产品 ${scr.product_total_t.toFixed(1)} t（粉尘进收尘 ${scr.dust_to_baghouse_t.toFixed(2)} t）<br/>` +
+      `筛分效率：粗 <strong>${scr.screening_efficiency_pct.coarse.toFixed(1)}%</strong> / 中 <strong>${scr.screening_efficiency_pct.medium.toFixed(1)}%</strong> / 细 <strong>${scr.screening_efficiency_pct.fine.toFixed(1)}%</strong> · 细仓 d50 ${scr.fine_bin_d50_um.toFixed(0)} μm<br/>` +
+      `供需差额 (t)：粗仓 ${sgn(sup.surplus_a_t)} / 中仓 ${sgn(sup.surplus_b_t)} / 细仓 ${sgn(sup.surplus_c_t)} · 磨粉给料从细仓抽取 <strong>${Number(sup.mill_draw_from_c_pct).toFixed(1)}%</strong>`;
+    const deficit = [sup.surplus_a_t, sup.surplus_b_t, sup.surplus_c_t].some((v) => v < -0.01 * scr.product_total_t);
+    scrBox.classList.toggle("warn", deficit);
+  }
 
   const nFlags = res.all_risk_flags.length;
   document.getElementById("kpiCrack").textContent = `${k.baking_crack_damage_index.toFixed(2)} (${nFlags}项告警)`;
@@ -256,14 +269,17 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   // Tab 1: Diagnostics & Specs
   renderQualityRadar(document.getElementById("radarChartContainer"), res);
 
+  const chem = res.baked_chemistry || {};
+  const fmtC = (v, d) => (v === undefined || v === null ? "--" : Number(v).toFixed(d));
   const chemItems = [
-    ["混合硫分 S", `${s04.S_blend_wt_pct.toFixed(2)}%`],
-    ["混合灰分 Ash", `${s04.Ash_blend_wt_pct.toFixed(2)}%`],
-    ["混合钠 Na", `${Math.round(s04.Na_blend_ppm)} ppm`],
-    ["钙 Ca", `${Math.round(s04.Ca_blend_ppm)} ppm`],
-    ["钒 V", `${Math.round(s04.V_blend_ppm)} ppm`],
-    ["镍 Ni", `${Math.round(s04.Ni_blend_ppm)} ppm`],
-    ["铁 Fe(含磨损)", `${Math.round(s04.Fe_blend_ppm)} ppm`],
+    ["熟块灰分", `${fmtC(chem.Ash_wt_pct, 3)}%`],
+    ["熟块硫 S", `${fmtC(chem.S_wt_pct, 2)}%`],
+    ["熟块 Na", `${fmtC(chem.Na_ppm, 0)} ppm`],
+    ["熟块 Ca", `${fmtC(chem.Ca_ppm, 0)} ppm`],
+    ["熟块 V", `${fmtC(chem.V_ppm, 0)} ppm`],
+    ["熟块 Ni", `${fmtC(chem.Ni_ppm, 0)} ppm`],
+    ["熟块 Fe", `${fmtC(chem.Fe_ppm, 0)} ppm`],
+    ["熟块 F", `${fmtC(chem.F_ppm, 0)} ppm`],
     ["入炉残余水", `${s07.moisture_into_baking_wt_pct.toFixed(3)}%`],
   ];
   document.getElementById("chemistryGrid").innerHTML = chemItems
@@ -386,6 +402,7 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
 
   const stageRows = [
     ["01 煅烧", isPurchased ? "外购煅后焦直投" : `排料 ${state.config.calciner_op.M_dis_kg_h} kg/h`, `RD ${s01.rho_true_mean_g_cm3.toFixed(4)} / 欠烧 ${s01.under_calcined_pct.toFixed(1)}%`, `${eb.elec_calciner_kwh.toFixed(1)} kWh | 蒸汽-${eb.steam_credit_t.toFixed(2)}t`, s01.risk_flags],
+    ["01b 筛分", scr ? `m=${state.config.screening.m_fresh_t} t, n=${state.config.screening.n_oversize_return_t} t` : "--", scr ? `筛效 ${scr.screening_efficiency_pct.coarse.toFixed(0)}/${scr.screening_efficiency_pct.medium.toFixed(0)}/${scr.screening_efficiency_pct.fine.toFixed(0)}%` : "--", scr ? `循环负荷 ${scr.circulating_load_pct.toFixed(1)}%` : "--", (res.stage_risk_flags && res.stage_risk_flags.stage01b_screening) || []],
     ["02 磨粉", `${state.config.grinding_op.mill_type === "ball_mill" ? "球磨机" : "立磨VRM"}`, `-75μm ${s02.minus_75um_pct.toFixed(1)}% / 比表 ${Math.round(s02.blaine_ssa_cm2_g)}`, `${eb.elec_grinding_kwh.toFixed(1)} kWh/t`, s02.risk_flags],
     ["03 收尘", `${state.config.baghouse_dosing.dosing_mode}`, `扬尘 ${s03.total_dust_generation_kg_h.toFixed(0)} kg/h / Na ${Math.round(s03.Na_dust_ppm)} ppm`, `沥青冲击 ±${s03.pitch_demand_swing_wt_pct.toFixed(2)}%`, s03.risk_flags],
     ["04 配料", `Φ=${s04.packing_fraction_Phi.toFixed(4)}`, `最佳沥青 ${s04.optimal_new_pitch_paste_wt_pct.toFixed(2)}%`, `过/欠量 ${s04.pitch_excess_wt_pct >= 0 ? "+" : ""}${s04.pitch_excess_wt_pct.toFixed(2)}%`, s04.risk_flags],
@@ -408,7 +425,8 @@ function renderAllSingle(res, econ, comparison, elapsedMs) {
   document.getElementById("smelterImpactBox").innerHTML = `
     <div class="smelter-row"><span>估算铝电解净炭耗</span><strong>${sm.net_carbon_kg_t_Al.toFixed(1)} kg-C/t-Al</strong></div>
     <div class="smelter-row"><span>吨铝摊销阳极采购成本</span><strong>${sm.anode_cost_per_t_al_rmb.toFixed(1)} 元/t-Al</strong></div>
-    <div class="smelter-row"><span>电阻率引发电解槽压降偏移 (vs 54 μΩ·m)</span><strong>${sm.delta_voltage_mv >= 0 ? "+" : ""}${sm.delta_voltage_mv.toFixed(1)} mV (${sm.delta_kwh_per_t_al >= 0 ? "+" : ""}${sm.delta_kwh_per_t_al.toFixed(1)} kWh/t-Al)</strong></div>
+    <div class="smelter-row"><span>电阻率引发阳极炭块压降偏移 (ΔV = Δρ·J·L，vs 54 μΩ·m)</span><strong>${sm.delta_voltage_mv >= 0 ? "+" : ""}${sm.delta_voltage_mv.toFixed(1)} mV (${sm.delta_kwh_per_t_al >= 0 ? "+" : ""}${sm.delta_kwh_per_t_al.toFixed(1)} kWh/t-Al)</strong></div>
+    <div class="smelter-row"><span>吨铝毛耗 (净耗 + 残极)</span><strong>${sm.gross_anode_consumption_kg_t_Al !== undefined ? sm.gross_anode_consumption_kg_t_Al.toFixed(1) : "--"} kg/t-Al（残极 ${sm.butt_return_kg_t_Al !== undefined ? sm.butt_return_kg_t_Al.toFixed(1) : "--"}）</strong></div>
     <div class="smelter-row"><span>吨铝电耗溢价/节约</span><strong>${sm.voltage_penalty_rmb_t_al >= 0 ? "+" : ""}${sm.voltage_penalty_rmb_t_al.toFixed(1)} 元/t-Al</strong></div>
     <div class="smelter-row"><span>电解铝厂吨铝综合阳极成本</span><strong>${sm.comprehensive_cost_rmb_t_al.toFixed(1)} 元/t-Al</strong></div>
   `;
